@@ -50,7 +50,7 @@ cd Gym-UI
 npm install
 npm run dev
 ```
-→ Frontend runs at **http://localhost:8083**
+→ Frontend runs at **http://localhost:8080**
 
 #### 2. Backend Setup
 ```bash
@@ -74,7 +74,7 @@ python run_server.py
 → Backend runs at **http://localhost:8000**
 
 #### 3. Access Applications
-- **Frontend**: http://localhost:8083
+- **Frontend**: http://localhost:8080
 - **Backend API**: http://localhost:8000
 - **API Docs**: http://localhost:8000/docs
 
