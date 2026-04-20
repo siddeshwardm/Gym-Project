@@ -102,6 +102,17 @@ async def signup(user_data: UserCreate, db=Depends(get_database)):
     created_user = convert_objectid_to_str(created_user)
     user = User(**created_user)
 
+    # Create a welcome notification for the new user
+    await db.notifications.insert_one({
+        "member_id": result.inserted_id,
+        "title": "Welcome to Gym App!",
+        "message": "Your account has been successfully created. Start tracking your fitness journey today!",
+        "type": "info",
+        "is_read": False,
+        "action_url": None,
+        "created_at": datetime.utcnow()
+    })
+
     # Create access token for new user
     access_token = create_access_token(data={"sub": str(user.id)})
 

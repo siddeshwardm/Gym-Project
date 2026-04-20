@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, Query
 from bson import ObjectId
 from datetime import datetime
 from app.core.database import get_database
@@ -10,33 +10,122 @@ from app.utils.dependencies import require_roles, require_role
 router = APIRouter(prefix="/api/notifications", tags=["Notifications"])
 
 
-@router.get("/", response_model=list[NotificationResponse])
+@router.get("/")
 async def get_notifications(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
     current_user: User = Depends(require_roles(["admin", "trainer", "member"])),
     db=Depends(get_database)
 ):
+    """Get user's notifications with pagination"""
     notifications = await db.notifications.find({
-        "user_id": ObjectId(str(current_user.id))
-    }).to_list(100)
+        "member_id": ObjectId(str(current_user.id))
+    }).skip(offset).limit(limit).to_list(limit)
 
-    return [
-        NotificationResponse(
-            notification_id=str(n["_id"]),
-            message=n["message"],
-            type=n["type"],
-            is_read=n["is_read"]
+    unread_count = await db.notifications.count_documents({
+        "member_id": ObjectId(str(current_user.id)),
+        "is_read": False
+    })
+
+    return {
+        "notifications": [
+            {
+                "_id": str(n["_id"]),
+                "member_id": str(n["member_id"]),
+                "title": n.get("title", "Notification"),
+                "message": n.get("message", ""),
+                "type": n.get("type", "info"),
+                "is_read": n.get("is_read", False),
+                "action_url": n.get("action_url"),
+                "created_at": n.get("created_at", datetime.utcnow())
+            }
+            for n in notifications
+        ],
+        "unread_count": unread_count,
+        "total": await db.notifications.count_documents({"member_id": ObjectId(str(current_user.id))})
+    }
+
+
+@router.patch("/{notification_id}/read")
+async def mark_as_read(
+    notification_id: str,
+    current_user: User = Depends(require_roles(["admin", "trainer", "member"])),
+    db=Depends(get_database)
+):
+    """Mark a notification as read"""
+    try:
+        result = await db.notifications.update_one(
+            {
+                "_id": ObjectId(notification_id),
+                "member_id": ObjectId(str(current_user.id))
+            },
+            {"$set": {"is_read": True}}
         )
-        for n in notifications
-    ]
+        if result.matched_count == 0:
+            return {"message": "Notification not found"}
+        return {"message": "Marked as read"}
+    except Exception as e:
+        return {"message": f"Error: {str(e)}"}
+
+
+@router.patch("/mark-all-read")
+async def mark_all_as_read(
+    current_user: User = Depends(require_roles(["admin", "trainer", "member"])),
+    db=Depends(get_database)
+):
+    """Mark all notifications as read"""
+    try:
+        await db.notifications.update_many(
+            {"member_id": ObjectId(str(current_user.id))},
+            {"$set": {"is_read": True}}
+        )
+        return {"message": "All notifications marked as read"}
+    except Exception as e:
+        return {"message": f"Error: {str(e)}"}
+
+
+@router.delete("/{notification_id}")
+async def delete_notification(
+    notification_id: str,
+    current_user: User = Depends(require_roles(["admin", "trainer", "member"])),
+    db=Depends(get_database)
+):
+    """Delete a notification"""
+    try:
+        result = await db.notifications.delete_one(
+            {
+                "_id": ObjectId(notification_id),
+                "member_id": ObjectId(str(current_user.id))
+            }
+        )
+        if result.deleted_count == 0:
+            return {"message": "Notification not found"}
+        return {"message": "Notification deleted"}
+    except Exception as e:
+        return {"message": f"Error: {str(e)}"}
+
+
+@router.get("/unread-count")
+async def get_unread_count(
+    current_user: User = Depends(require_roles(["admin", "trainer", "member"])),
+    db=Depends(get_database)
+):
+    """Get unread notification count"""
+    unread_count = await db.notifications.count_documents({
+        "member_id": ObjectId(str(current_user.id)),
+        "is_read": False
+    })
+    return {"unread_count": unread_count}
 
 @router.post("/broadcast", status_code=status.HTTP_201_CREATED)
 async def broadcast_notification(
-    message: str,
-    notification_type: str = "gym_announcement",
+    title: str = "Gym Announcement",
+    message: str = "New notification",
+    notification_type: str = "info",
     current_user: User = Depends(require_role("admin")),
     db=Depends(get_database)
 ):
-    """Admin broadcasts a notification to all active members (e.g., holiday closures)"""
+    """Admin broadcasts a notification to all active members"""
     members = await db.users.find({"role": "member", "is_active": True}).to_list(length=None)
     
     if not members:
@@ -45,13 +134,18 @@ async def broadcast_notification(
     now = datetime.utcnow()
     notifications = [
         {
-            "user_id": member["_id"],
+            "member_id": member["_id"],
+            "title": title,
             "message": message,
             "type": notification_type,
             "is_read": False,
+            "action_url": None,
             "created_at": now
         } for member in members
     ]
     
-    await db.notifications.insert_many(notifications)
-    return {"message": f"Broadcast sent to {len(notifications)} members."}
+    result = await db.notifications.insert_many(notifications)
+    return {
+        "message": f"Broadcast sent to {len(result.inserted_ids)} members.",
+        "sent_to": len(result.inserted_ids)
+    }

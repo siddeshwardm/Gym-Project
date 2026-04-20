@@ -4,6 +4,7 @@ import { MobileLayout } from '@/components/mobile/MobileLayout';
 import { BottomNav } from '@/components/mobile/BottomNav';
 import { RoleBasedNavigation } from '@/components/RoleBasedNavigation';
 import { TrainerEditProfile } from '@/components/trainer/TrainerEditProfile';
+import { NotificationsModal } from '@/components/Notifications';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar } from '@/components/mobile/Avatar';
 import { StatCard } from '@/components/mobile/StatCard';
@@ -726,30 +727,40 @@ function TrainerAssignments() {
 function TrainerSettings() {
   const { user, logout } = useAuth();
   const [showEditProfile, setShowEditProfile] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
 
   const handleEditProfileSuccess = () => {
     setShowEditProfile(false);
   };
 
   return (
-    <div className="px-4 py-6 space-y-6">
-      <div className="flex flex-col items-center text-center">
-        <Avatar src={user?.avatar} name={user?.name || 'User'} size="xl" />
-        <h1 className="text-2xl font-bold text-foreground mt-4">{user?.name}</h1>
-        <p className="text-muted-foreground">{user?.email}</p>
-        <span className="mt-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium">
-          Trainer
-        </span>
-      </div>
+    <>
+      <NotificationsModal
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+      />
+      <div className="px-4 py-6 space-y-6">
+        <div className="flex flex-col items-center text-center">
+          <Avatar src={user?.avatar} name={user?.name || 'User'} size="xl" />
+          <h1 className="text-2xl font-bold text-foreground mt-4">{user?.name}</h1>
+          <p className="text-muted-foreground">{user?.email}</p>
+          <span className="mt-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-sm font-medium">
+            Trainer
+          </span>
+        </div>
 
       <div className="space-y-3">
         {[
           { label: 'Edit Profile', icon: User, action: 'edit' },
-          { label: 'Notifications', icon: Bell },
+          { label: 'Notifications', icon: Bell, action: 'notifications' },
         ].map((item) => (
           <button
             key={item.label}
-            onClick={() => item.action === 'edit' && setShowEditProfile(true)}
+            onClick={() => {
+              console.log(`Trainer button clicked: ${item.label}`);
+              if (item.action === 'edit') setShowEditProfile(true);
+              if (item.action === 'notifications') setShowNotifications(true);
+            }}
             className="w-full bg-card rounded-xl p-4 flex items-center justify-between shadow-sm hover:shadow-md transition-shadow"
           >
             <div className="flex items-center gap-3">
@@ -768,24 +779,33 @@ function TrainerSettings() {
           onSuccess={handleEditProfileSuccess}
         />
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
 export default function TrainerPanel() {
+  const [showNotifications, setShowNotifications] = useState(false);
+
   return (
-    <div className="flex flex-col h-screen">
-      <RoleBasedNavigation />
-      <div className="flex-1 overflow-auto">
-        <Routes>
-          <Route index element={<TrainerDashboard />} />
-          <Route path="members" element={<TrainerMembers />} />
-          <Route path="assign" element={<TrainerAssign />} />
-          <Route path="assignments" element={<TrainerAssignments />} />
-          <Route path="settings" element={<TrainerSettings />} />
-          <Route path="*" element={<Navigate to="/trainer" replace />} />
-        </Routes>
+    <>
+      <NotificationsModal
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+      />
+      <div className="flex flex-col h-screen">
+        <RoleBasedNavigation />
+        <div className="flex-1 overflow-auto">
+          <Routes>
+            <Route index element={<TrainerDashboard />} />
+            <Route path="members" element={<TrainerMembers />} />
+            <Route path="assign" element={<TrainerAssign />} />
+            <Route path="assignments" element={<TrainerAssignments />} />
+            <Route path="settings" element={<TrainerSettings />} />
+            <Route path="*" element={<Navigate to="/trainer" replace />} />
+          </Routes>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

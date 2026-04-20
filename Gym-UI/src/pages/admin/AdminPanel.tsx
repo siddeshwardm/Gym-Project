@@ -15,6 +15,7 @@ import { AdminAttendance } from '@/components/admin/AdminAttendance';
 import { AdminEditProfile } from '@/components/admin/AdminEditProfile';
 import { AdminChangePassword } from '@/components/admin/AdminChangePassword';
 import { UserProfileView } from '@/components/admin/UserProfileView';
+import { NotificationsModal } from '@/components/Notifications';
 import { toast } from 'sonner';
 import {
   Home,
@@ -743,6 +744,7 @@ function AdminSettings() {
   const { user, logout } = useAuth();
   const [showEditProfile, setShowEditProfile] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
 
   const handleEditProfileSuccess = () => {
     setShowEditProfile(false);
@@ -789,14 +791,17 @@ function AdminSettings() {
         </button>
 
         <button
-          className="w-full bg-card rounded-xl p-4 flex items-center justify-between shadow-sm hover:shadow-md transition-shadow opacity-50 cursor-not-allowed"
-          disabled
+          onClick={() => {
+            console.log('Admin Notifications button clicked!');
+            setShowNotifications(true);
+          }}
+          className="w-full bg-card rounded-xl p-4 flex items-center justify-between shadow-sm hover:shadow-md transition-shadow"
         >
           <div className="flex items-center gap-3">
             <Bell className="h-5 w-5 text-muted-foreground" />
             <span className="font-medium text-foreground">Notifications</span>
           </div>
-          <span className="text-xs text-muted-foreground">Coming Soon</span>
+          <ChevronRight className="h-5 w-5 text-muted-foreground" />
         </button>
 
         <button
@@ -831,20 +836,28 @@ function AdminSettings() {
 }
 
 export default function AdminPanel() {
+  const [showNotifications, setShowNotifications] = useState(false);
+
   return (
-    <div className="flex flex-col h-screen">
-      <RoleBasedNavigation />
-      <div className="flex-1 overflow-auto">
-        <Routes>
-          <Route index element={<AdminDashboard />} />
-          <Route path="attendance" element={<AdminAttendance />} />
-          <Route path="qr-code" element={<AdminQRCodeManager />} />
-          <Route path="users" element={<AdminUsers />} />
-          <Route path="library" element={<AdminLibrary />} />
-          <Route path="settings" element={<AdminSettings />} />
-          <Route path="*" element={<Navigate to="/admin" replace />} />
-        </Routes>
+    <>
+      <NotificationsModal
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+      />
+      <div className="flex flex-col h-screen">
+        <RoleBasedNavigation />
+        <div className="flex-1 overflow-auto">
+          <Routes>
+            <Route index element={<AdminDashboard />} />
+            <Route path="attendance" element={<AdminAttendance />} />
+            <Route path="qr-code" element={<AdminQRCodeManager />} />
+            <Route path="users" element={<AdminUsers />} />
+            <Route path="library" element={<AdminLibrary />} />
+            <Route path="settings" element={<AdminSettings />} />
+            <Route path="*" element={<Navigate to="/admin" replace />} />
+          </Routes>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

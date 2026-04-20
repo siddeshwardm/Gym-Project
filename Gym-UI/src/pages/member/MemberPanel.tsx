@@ -4,6 +4,7 @@ import { MobileLayout } from '@/components/mobile/MobileLayout';
 import { BottomNav } from '@/components/mobile/BottomNav';
 import { RoleBasedNavigation } from '@/components/RoleBasedNavigation';
 import { MemberEditProfile } from '@/components/member/MemberEditProfile';
+import { NotificationsModal } from '@/components/Notifications';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar } from '@/components/mobile/Avatar';
 import { StatCard } from '@/components/mobile/StatCard';
@@ -56,6 +57,9 @@ function MemberDashboard() {
   const [dashboard, setDashboard] = useState<MemberDashboardResponse | null>(null);
   const [todayWorkout, setTodayWorkout] = useState<MemberWorkout | null>(null);
   const [loading, setLoading] = useState(true);
+  const [showNotifications, setShowNotifications] = useState(false);
+
+  console.log('MemberDashboard rendering, showNotifications:', showNotifications);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -84,23 +88,34 @@ function MemberDashboard() {
   }
 
   return (
-    <div className="px-4 py-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-muted-foreground text-sm">Welcome back,</p>
-          <h1 className="text-2xl font-bold text-foreground">
-            {dashboard?.member_name?.split(' ')[0] || user?.name?.split(' ')[0]} 💪
-          </h1>
+    <>
+      <NotificationsModal
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+      />
+      <div className="px-4 py-6 space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-muted-foreground text-sm">Welcome back,</p>
+            <h1 className="text-2xl font-bold text-foreground">
+              {dashboard?.member_name?.split(' ')[0] || user?.name?.split(' ')[0]} 💪
+            </h1>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => {
+                console.log('Notification button clicked!');
+                setShowNotifications(true);
+              }}
+              className="relative p-2 rounded-full bg-card shadow-sm hover:shadow-md transition-shadow cursor-pointer"
+            >
+              <Bell className="h-5 w-5 text-muted-foreground" />
+              <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />
+            </button>
+            <Avatar src={user?.avatar} name={user?.name || 'User'} size="md" />
+          </div>
         </div>
-        <div className="flex items-center gap-3">
-          <button className="relative p-2 rounded-full bg-card shadow-sm">
-            <Bell className="h-5 w-5 text-muted-foreground" />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-primary rounded-full" />
-          </button>
-          <Avatar src={user?.avatar} name={user?.name || 'User'} size="md" />
-        </div>
-      </div>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-3">
@@ -210,7 +225,8 @@ function MemberDashboard() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
