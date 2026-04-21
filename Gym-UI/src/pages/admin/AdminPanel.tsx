@@ -15,6 +15,7 @@ import { AdminAttendance } from '@/components/admin/AdminAttendance';
 import { AdminEditProfile } from '@/components/admin/AdminEditProfile';
 import { AdminChangePassword } from '@/components/admin/AdminChangePassword';
 import { UserProfileView } from '@/components/admin/UserProfileView';
+import { AdminAnalytics } from '@/components/admin/AdminAnalytics';
 import { NotificationsModal } from '@/components/Notifications';
 import { toast } from 'sonner';
 import {
@@ -854,6 +855,7 @@ export default function AdminPanel() {
             <Route path="users" element={<AdminUsers />} />
             <Route path="library" element={<AdminLibrary />} />
             <Route path="settings" element={<AdminSettings />} />
+            <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         </div>
