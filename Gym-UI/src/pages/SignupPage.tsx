@@ -5,12 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { Dumbbell, Eye, EyeOff, Loader2, Users } from 'lucide-react';
+import { Dumbbell, Eye, EyeOff, Loader2 } from 'lucide-react';
 
 export default function SignupPage() {
   const navigate = useNavigate();
   const { signup, isLoading } = useAuth();
-  const [selectedRole, setSelectedRole] = useState<'member' | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -21,16 +20,6 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const roles = [
-    {
-      id: 'member',
-      name: 'Member',
-      icon: Users,
-      description: 'Track workouts, join classes, connect with trainers',
-      color: 'from-blue-500 to-blue-600',
-    },
-  ] as const;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -44,12 +33,17 @@ export default function SignupPage() {
     e.preventDefault();
     setError(null);
 
-    if (!selectedRole) {
-      setError('Please select a role');
+    // Validation
+    if (!formData.name.trim()) {
+      setError('Please enter your name');
       return;
     }
-    
-    // Validation
+
+    if (!formData.email.trim()) {
+      setError('Please enter your email');
+      return;
+    }
+
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match');
       return;
@@ -66,7 +60,7 @@ export default function SignupPage() {
         formData.email,
         formData.phone_number || undefined,
         formData.password,
-        selectedRole
+        'member' // Default to member role
       );
       // Navigation will be handled by the App.tsx based on user role after signup
       navigate('/');
@@ -98,195 +92,152 @@ export default function SignupPage() {
         {/* Title */}
         <div className="text-center mb-10 animate-fade-in">
           <h1 className="text-3xl font-bold text-foreground mb-2">Join FitTrack</h1>
-          <p className="text-muted-foreground">Choose your role to get started</p>
+          <p className="text-muted-foreground">Create an account to get started</p>
         </div>
 
-        {/* Role Selection */}
-        {!selectedRole ? (
-          <div className="w-full max-w-4xl animate-fade-in">
-            <div className="grid md:grid-cols-3 gap-4 px-4">
-              {roles.map((role) => {
-                const Icon = role.icon;
-                return (
-                  <button
-                    key={role.id}
-                    onClick={() => setSelectedRole(role.id)}
-                    className={cn(
-                      'p-6 rounded-2xl border-2 transition-all duration-300 transform hover:scale-105',
-                      'text-left group cursor-pointer',
-                      selectedRole === role.id
-                        ? `border-primary bg-primary/10`
-                        : 'border-muted bg-card hover:border-primary/50 hover:bg-primary/5'
-                    )}
-                  >
-                    <div className={cn('inline-block p-3 rounded-lg bg-gradient-to-br', role.color, 'text-white mb-3')}>
-                      <Icon className="h-6 w-6" />
-                    </div>
-                    <h3 className="text-lg font-semibold text-foreground mb-1">{role.name}</h3>
-                    <p className="text-sm text-muted-foreground">{role.description}</p>
-                  </button>
-                );
-              })}
+        {/* Signup Form */}
+        <div className="w-full max-w-sm animate-fade-in" style={{ animationDelay: '0.1s' }}>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {/* Error Alert */}
+            {error && (
+              <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm">
+                {error}
+              </div>
+            )}
+
+            {/* Name */}
+            <div>
+              <Label htmlFor="name" className="text-sm font-medium">
+                Full Name
+              </Label>
+              <Input
+                id="name"
+                name="name"
+                type="text"
+                placeholder="John Doe"
+                value={formData.name}
+                onChange={handleChange}
+                className="mt-1.5 h-12 rounded-xl bg-card"
+                required
+              />
             </div>
-          </div>
-        ) : (
-          /* Signup Form */
-          <div className="w-full max-w-sm animate-fade-in" style={{ animationDelay: '0.1s' }}>
-            <button
-              onClick={() => setSelectedRole(null)}
-              className="mb-6 text-sm text-primary hover:text-primary/80 transition-colors flex items-center gap-2"
-            >
-              ← Back to role selection
-            </button>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Error Alert */}
-              {error && (
-                <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive text-sm">
-                  {error}
-                </div>
+            {/* Email */}
+            <div>
+              <Label htmlFor="email" className="text-sm font-medium">
+                Email
+              </Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="you@example.com"
+                value={formData.email}
+                onChange={handleChange}
+                className="mt-1.5 h-12 rounded-xl bg-card"
+                required
+              />
+            </div>
+
+            {/* Phone */}
+            <div>
+              <Label htmlFor="phone_number" className="text-sm font-medium">
+                Phone Number (Optional)
+              </Label>
+              <Input
+                id="phone_number"
+                name="phone_number"
+                type="tel"
+                placeholder="+1 (555) 000-0000"
+                value={formData.phone_number}
+                onChange={handleChange}
+                className="mt-1.5 h-12 rounded-xl bg-card"
+              />
+            </div>
+
+            {/* Password */}
+            <div>
+              <Label htmlFor="password" className="text-sm font-medium">
+                Password
+              </Label>
+              <div className="relative mt-1.5">
+                <Input
+                  id="password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={formData.password}
+                  onChange={handleChange}
+                  className="h-12 rounded-xl bg-card pr-12"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Confirm Password */}
+            <div>
+              <Label htmlFor="confirmPassword" className="text-sm font-medium">
+                Confirm Password
+              </Label>
+              <div className="relative mt-1.5">
+                <Input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  placeholder="••••••••"
+                  value={formData.confirmPassword}
+                  onChange={handleChange}
+                  className="h-12 rounded-xl bg-card pr-12"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Submit Button */}
+            <Button
+              type="submit"
+              disabled={isLoading}
+              className={cn(
+                "w-full h-12 rounded-xl font-semibold text-base transition-all duration-200",
+                "shadow-lg hover:shadow-xl active:scale-[0.98]",
+                "bg-primary text-primary-foreground hover:bg-primary/90"
               )}
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  Creating account...
+                </>
+              ) : (
+                'Create Account'
+              )}
+            </Button>
 
-              {/* Selected Role Display */}
-              <div className="p-4 rounded-xl bg-primary/10 border border-primary/20 mb-6">
-                <p className="text-sm text-muted-foreground">Creating account as:</p>
-                <p className="text-lg font-semibold text-foreground capitalize">{selectedRole}</p>
-              </div>
-
-              {/* Name */}
-              <div>
-                <Label htmlFor="name" className="text-sm font-medium">
-                  Full Name
-                </Label>
-                <Input
-                  id="name"
-                  name="name"
-                  type="text"
-                  placeholder="John Doe"
-                  value={formData.name}
-                  onChange={handleChange}
-                  className="mt-1.5 h-12 rounded-xl bg-card"
-                  required
-                />
-              </div>
-
-              {/* Email */}
-              <div>
-                <Label htmlFor="email" className="text-sm font-medium">
-                  Email
-                </Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={formData.email}
-                  onChange={handleChange}
-                  className="mt-1.5 h-12 rounded-xl bg-card"
-                  required
-                />
-              </div>
-
-              {/* Phone */}
-              <div>
-                <Label htmlFor="phone_number" className="text-sm font-medium">
-                  Phone Number (Optional)
-                </Label>
-                <Input
-                  id="phone_number"
-                  name="phone_number"
-                  type="tel"
-                  placeholder="+1 (555) 000-0000"
-                  value={formData.phone_number}
-                  onChange={handleChange}
-                  className="mt-1.5 h-12 rounded-xl bg-card"
-                />
-              </div>
-
-              {/* Password */}
-              <div>
-                <Label htmlFor="password" className="text-sm font-medium">
-                  Password
-                </Label>
-                <div className="relative mt-1.5">
-                  <Input
-                    id="password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    value={formData.password}
-                    onChange={handleChange}
-                    className="h-12 rounded-xl bg-card pr-12"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Confirm Password */}
-              <div>
-                <Label htmlFor="confirmPassword" className="text-sm font-medium">
-                  Confirm Password
-                </Label>
-                <div className="relative mt-1.5">
-                  <Input
-                    id="confirmPassword"
-                    name="confirmPassword"
-                    type={showConfirmPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    value={formData.confirmPassword}
-                    onChange={handleChange}
-                    className="h-12 rounded-xl bg-card pr-12"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                  </button>
-                </div>
-              </div>
-
-              {/* Submit Button */}
-              <Button
-                type="submit"
-                disabled={isLoading}
-                className={cn(
-                  "w-full h-12 rounded-xl font-semibold text-base transition-all duration-200",
-                  "shadow-lg hover:shadow-xl active:scale-[0.98]",
-                  "bg-primary text-primary-foreground hover:bg-primary/90"
-                )}
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                    Creating account...
-                  </>
-                ) : (
-                  'Create Account'
-                )}
-              </Button>
-
-              {/* Login Link */}
-              <div className="text-center pt-4">
-                <p className="text-sm text-muted-foreground">
-                  Already have an account?{' '}
-                  <Link to="/login" className="font-semibold text-primary hover:text-primary/80 transition-colors">
-                    Sign In
-                  </Link>
-                </p>
-              </div>
-            </form>
-          </div>
-        )}
+            {/* Login Link */}
+            <div className="text-center pt-4">
+              <p className="text-sm text-muted-foreground">
+                Already have an account?{' '}
+                <Link to="/login" className="font-semibold text-primary hover:text-primary/80 transition-colors">
+                  Sign In
+                </Link>
+              </p>
+            </div>
+          </form>
+        </div>
       </div>
 
       {/* Footer */}
