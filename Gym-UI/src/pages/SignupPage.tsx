@@ -5,12 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { Dumbbell, Eye, EyeOff, Loader2, Users, Zap, Shield } from 'lucide-react';
+import { Dumbbell, Eye, EyeOff, Loader2, Users } from 'lucide-react';
 
 export default function SignupPage() {
   const navigate = useNavigate();
   const { signup, isLoading } = useAuth();
-  const [selectedRole, setSelectedRole] = useState<'member' | 'trainer' | 'admin' | null>(null);
+  const [selectedRole, setSelectedRole] = useState<'member' | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -29,20 +29,6 @@ export default function SignupPage() {
       icon: Users,
       description: 'Track workouts, join classes, connect with trainers',
       color: 'from-blue-500 to-blue-600',
-    },
-    {
-      id: 'trainer',
-      name: 'Trainer',
-      icon: Zap,
-      description: 'Manage members, assign workouts, track progress',
-      color: 'from-orange-500 to-orange-600',
-    },
-    {
-      id: 'admin',
-      name: 'Admin',
-      icon: Shield,
-      description: 'Manage gym, users, analytics, and system settings',
-      color: 'from-purple-500 to-purple-600',
     },
   ] as const;
 
