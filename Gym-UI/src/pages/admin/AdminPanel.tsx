@@ -12,10 +12,9 @@ import { Input } from '@/components/ui/input';
 import { adminService, type AdminDashboardResponse } from '@/api/adminService';
 import { AdminQRCodeManager } from '@/components/admin/AdminQRCodeManager';
 import { AdminAttendance } from '@/components/admin/AdminAttendance';
-import { AdminEditProfile } from '@/components/admin/AdminEditProfile';
-import { AdminChangePassword } from '@/components/admin/AdminChangePassword';
 import { UserProfileView } from '@/components/admin/UserProfileView';
 import { AdminAnalytics } from '@/components/admin/AdminAnalytics';
+import { AdminProfile } from '@/components/admin/AdminProfile';
 import { NotificationsModal } from '@/components/Notifications';
 import { toast } from 'sonner';
 import {
@@ -96,17 +95,6 @@ function AdminDashboard() {
           </button>
           <Avatar src={user?.avatar} name={user?.name || 'Admin'} size="md" />
         </div>
-      </div>
-
-      {/* Sign Out Button */}
-      <div className="flex justify-center">
-        <Button
-          variant="outline"
-          onClick={logout}
-          className="w-24 h-10 rounded-xl border-destructive text-destructive hover:bg-destructive/10"
-        >
-          Sign Out
-        </Button>
       </div>
 
       {/* Stats Grid */}
@@ -743,53 +731,19 @@ function AdminLibrary() {
 
 function AdminSettings() {
   const { user, logout } = useAuth();
-  const [showEditProfile, setShowEditProfile] = useState(false);
-  const [showChangePassword, setShowChangePassword] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-
-  const handleEditProfileSuccess = () => {
-    setShowEditProfile(false);
-    // Optionally refresh user data
-    window.location.reload();
-  };
-
-  const handlePasswordChangeSuccess = () => {
-    setShowChangePassword(false);
-  };
 
   return (
     <div className="px-4 py-6 space-y-6">
-      <div className="flex flex-col items-center text-center">
-        <Avatar src={user?.avatar} name={user?.name || 'Admin'} size="xl" />
-        <h1 className="text-2xl font-bold text-foreground mt-4">{user?.name}</h1>
-        <p className="text-muted-foreground">{user?.email}</p>
-        <span className="mt-2 px-3 py-1 rounded-full bg-secondary/10 text-secondary text-sm font-medium">
-          Administrator
-        </span>
+      {/* Header */}
+      <div>
+        <p className="text-muted-foreground text-sm">Admin Panel</p>
+        <h1 className="text-2xl font-bold text-foreground">Settings</h1>
       </div>
 
-      <div className="space-y-3">
-        <button
-          onClick={() => setShowEditProfile(true)}
-          className="w-full bg-card rounded-xl p-4 flex items-center justify-between shadow-sm hover:shadow-md transition-shadow"
-        >
-          <div className="flex items-center gap-3">
-            <User className="h-5 w-5 text-muted-foreground" />
-            <span className="font-medium text-foreground">Edit Profile</span>
-          </div>
-          <ChevronRight className="h-5 w-5 text-muted-foreground" />
-        </button>
-
-        <button
-          onClick={() => setShowChangePassword(true)}
-          className="w-full bg-card rounded-xl p-4 flex items-center justify-between shadow-sm hover:shadow-md transition-shadow"
-        >
-          <div className="flex items-center gap-3">
-            <Lock className="h-5 w-5 text-muted-foreground" />
-            <span className="font-medium text-foreground">Change Password</span>
-          </div>
-          <ChevronRight className="h-5 w-5 text-muted-foreground" />
-        </button>
+      {/* System Settings Section */}
+      <div className="space-y-4">
+        <h2 className="text-lg font-semibold text-foreground">System Settings</h2>
 
         <button
           onClick={() => {
@@ -799,8 +753,11 @@ function AdminSettings() {
           className="w-full bg-card rounded-xl p-4 flex items-center justify-between shadow-sm hover:shadow-md transition-shadow"
         >
           <div className="flex items-center gap-3">
-            <Bell className="h-5 w-5 text-muted-foreground" />
-            <span className="font-medium text-foreground">Notifications</span>
+            <Bell className="h-5 w-5 text-secondary" />
+            <div className="text-left">
+              <span className="font-medium text-foreground block">Notifications</span>
+              <span className="text-xs text-muted-foreground">System notifications</span>
+            </div>
           </div>
           <ChevronRight className="h-5 w-5 text-muted-foreground" />
         </button>
@@ -816,22 +773,6 @@ function AdminSettings() {
           <span className="text-xs text-muted-foreground">Coming Soon</span>
         </button>
       </div>
-
-      {/* Edit Profile Dialog */}
-      {showEditProfile && (
-        <AdminEditProfile
-          onClose={() => setShowEditProfile(false)}
-          onSuccess={handleEditProfileSuccess}
-        />
-      )}
-
-      {/* Change Password Dialog */}
-      {showChangePassword && (
-        <AdminChangePassword
-          onClose={() => setShowChangePassword(false)}
-          onSuccess={handlePasswordChangeSuccess}
-        />
-      )}
     </div>
   );
 }
@@ -854,6 +795,7 @@ export default function AdminPanel() {
             <Route path="qr-code" element={<AdminQRCodeManager />} />
             <Route path="users" element={<AdminUsers />} />
             <Route path="library" element={<AdminLibrary />} />
+            <Route path="profile" element={<AdminProfile />} />
             <Route path="settings" element={<AdminSettings />} />
             <Route path="analytics" element={<AdminAnalytics />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />

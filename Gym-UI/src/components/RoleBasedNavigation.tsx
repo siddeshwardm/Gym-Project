@@ -47,6 +47,7 @@ export function RoleBasedNavigation() {
   const adminNav: NavItem[] = [
     { label: 'Dashboard', href: '/admin', icon: <Home className="w-4 h-4" /> },
     { label: 'Users', href: '/admin/users', icon: <Users className="w-4 h-4" /> },
+    { label: 'Profile', href: '/admin/profile', icon: <User className="w-4 h-4" /> },
     { label: 'Gym Settings', href: '/admin/settings', icon: <Settings className="w-4 h-4" /> },
     { label: 'Analytics', href: '/admin/analytics', icon: <Shield className="w-4 h-4" /> },
   ];
