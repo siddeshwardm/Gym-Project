@@ -73,13 +73,29 @@ export interface ChangePasswordRequest {
   confirm_password: string;
 }
 
+export interface UpdateMembershipRequest {
+  tier: 'standard' | 'premium' | 'elite';
+  duration: 'monthly' | 'yearly';
+}
+
+export interface MembershipStats {
+  [key: string]: number;
+}
+
+export interface FinancialReports {
+  monthly_recurring_revenue: number;
+  churn_rate: string;
+  peak_attendance: Array<{ hour: string; count: number }>;
+}
+
 export const adminService = {
+  // ===== DASHBOARD =====
   getDashboard: (): Promise<AdminDashboardResponse> =>
     apiClient.get('/dashboard/admin'),
 
+  // ===== USER MANAGEMENT =====
   getAllUsers: async (role?: 'member' | 'trainer'): Promise<User[]> => {
     const response: any = await apiClient.get('/admin/users', { params: role ? { role } : {} });
-    // Handle both { users: [...] } and direct array responses
     return Array.isArray(response) ? response : (response?.users || []);
   },
 
@@ -98,7 +114,14 @@ export const adminService = {
   deleteUser: (userId: string): Promise<{ message: string }> =>
     apiClient.delete(`/admin/users/${userId}`),
 
-  // Workout Library
+  // ===== MEMBERSHIP MANAGEMENT =====
+  updateMemberMembership: (memberId: string, membershipData: UpdateMembershipRequest): Promise<any> =>
+    apiClient.put(`/membership/${memberId}`, membershipData),
+
+  notifyExpiringMemberships: (daysAhead: number = 7): Promise<{ message: string; notifications_created: number; messages_sent: number }> =>
+    apiClient.post('/membership/notify-expiring-memberships', { days_ahead: daysAhead }),
+
+  // ===== WORKOUT LIBRARY =====
   getCategories: (): Promise<Category[]> =>
     apiClient.get('/workout-library/categories'),
 
@@ -114,30 +137,66 @@ export const adminService = {
   createSubtype: (categoryId: string, subtypeData: CreateSubtypeRequest): Promise<Subtype> =>
     apiClient.post(`/workout-library/category/${categoryId}/subtype`, subtypeData),
 
+  updateSubtype: (categoryId: string, subtypeId: string, subtypeData: CreateSubtypeRequest): Promise<Subtype> =>
+    apiClient.put(`/workout-library/category/${categoryId}/subtype/${subtypeId}`, subtypeData),
+
   deleteSubtype: (categoryId: string, subtypeId: string): Promise<{ message: string }> =>
     apiClient.delete(`/workout-library/category/${categoryId}/subtype/${subtypeId}`),
 
   createExercise: (categoryId: string, subtypeId: string, exerciseData: CreateExerciseRequest): Promise<Exercise> =>
-    apiClient.post(`/workout-library/exercise`, { ...exerciseData, category_id: categoryId, subtype_id: subtypeId }),
+    apiClient.post(`/workout-library/category/${categoryId}/subtype/${subtypeId}/exercise`, exerciseData),
 
-  deleteExercise: (exerciseId: string): Promise<{ message: string }> =>
-    apiClient.delete(`/workout-library/exercise/${exerciseId}`),
+  updateExercise: (categoryId: string, subtypeId: string, exerciseId: string, exerciseData: Partial<CreateExerciseRequest>): Promise<Exercise> =>
+    apiClient.put(`/workout-library/category/${categoryId}/subtype/${subtypeId}/exercise/${exerciseId}`, exerciseData),
 
-  // QR Code Management
+  updateExerciseMedia: (categoryId: string, subtypeId: string, exerciseId: string, mediaData: any): Promise<Exercise> =>
+    apiClient.put(`/workout-library/category/${categoryId}/subtype/${subtypeId}/exercise/${exerciseId}/media`, mediaData),
+
+  deleteExercise: (categoryId: string, subtypeId: string, exerciseId: string): Promise<{ message: string }> =>
+    apiClient.delete(`/workout-library/category/${categoryId}/subtype/${subtypeId}/exercise/${exerciseId}`),
+
+  // ===== QR CODE MANAGEMENT =====
   generateQR: (): Promise<any> =>
     apiClient.post('/qr-code/generate', {}),
 
   getCurrentQR: (): Promise<any> =>
     apiClient.get('/qr-code/current'),
 
-  // Attendance Management
+  // ===== ATTENDANCE MANAGEMENT =====
   getTodayAttendance: (): Promise<any> =>
     apiClient.get('/attendance/today'),
 
   getMemberAttendance: (memberId: string): Promise<any> =>
     apiClient.get(`/attendance/member/${memberId}`),
 
-  // Admin Profile Management
+  // ===== REPORTS & ANALYTICS =====
+  getFinancialReports: (): Promise<FinancialReports> =>
+    apiClient.get('/reports/admin/financial-reports'),
+
+  getRevenueReport: (format: 'csv' | 'pdf' = 'csv', startDate?: string, endDate?: string): Promise<Blob> =>
+    apiClient.get('/reports/admin/revenue-report', {
+      params: { format, ...(startDate && { start_date: startDate }), ...(endDate && { end_date: endDate }) },
+      responseType: 'blob',
+    }),
+
+  getAttendanceReport: (format: 'csv' | 'pdf' = 'csv', startDate?: string, endDate?: string): Promise<Blob> =>
+    apiClient.get('/reports/admin/attendance-report', {
+      params: { format, ...(startDate && { start_date: startDate }), ...(endDate && { end_date: endDate }) },
+      responseType: 'blob',
+    }),
+
+  // ===== NOTIFICATIONS =====
+  sendBroadcastNotification: (title: string, message: string, type: string, targetRole?: string): Promise<{ message: string; sent_to: number }> =>
+    apiClient.post('/api/notifications/broadcast', { title, message, type, target_role: targetRole }),
+
+  // ===== SOCIAL FEEDS =====
+  approveFeed: (feedId: string): Promise<{ message: string }> =>
+    apiClient.post(`/social/feed/${feedId}/approve`, {}),
+
+  rejectFeed: (feedId: string): Promise<{ message: string }> =>
+    apiClient.post(`/social/feed/${feedId}/reject`, {}),
+
+  // ===== ADMIN PROFILE MANAGEMENT =====
   getMyProfile: (): Promise<UserProfileResponse> =>
     apiClient.get('/auth/me'),
 
