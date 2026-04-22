@@ -109,10 +109,10 @@ export const adminService = {
     apiClient.put(`/admin/users/${userId}`, userData),
 
   toggleUserActive: (userId: string): Promise<{ message: string; is_active: boolean }> =>
-    apiClient.put(`/admin/users/${userId}/toggle-active`, {}),
+    apiClient.put(`/dashboard/admin/users/${userId}/toggle-active`, {}),
 
   deleteUser: (userId: string): Promise<{ message: string }> =>
-    apiClient.delete(`/admin/users/${userId}`),
+    apiClient.delete(`/dashboard/admin/users/${userId}`),
 
   // ===== MEMBERSHIP MANAGEMENT =====
   updateMemberMembership: (memberId: string, membershipData: UpdateMembershipRequest): Promise<any> =>

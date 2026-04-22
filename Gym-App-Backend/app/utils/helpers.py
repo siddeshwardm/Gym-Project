@@ -16,7 +16,8 @@ def convert_objectid_to_str(document):
 
     # Convert _id if it exists
     if "_id" in document and isinstance(document["_id"], ObjectId):
-        document["_id"] = str(document["_id"])
+        document["id"] = str(document["_id"])
+        del document["_id"]
 
     # Convert assigned_trainer if it exists
     if "assigned_trainer" in document and isinstance(document["assigned_trainer"], ObjectId):

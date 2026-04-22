@@ -206,3 +206,91 @@ async def get_member_dashboard(
         attendance_count=attendance_count,
         membership_status=membership_status
     )
+
+
+@router.get("/admin/users")
+async def get_all_users(
+    role: str = None,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_database)
+):
+    """Get all users, optionally filtered by role"""
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    query = {}
+    if role:
+        query["role"] = role
+
+    users = await db.users.find(query).to_list(length=None)
+    
+    # Convert ObjectId to string for JSON serialization
+    result = []
+    for user in users:
+        user_dict = convert_objectid_to_str(user)
+        result.append(user_dict)
+    
+    return result
+
+
+@router.put("/admin/users/{user_id}/toggle-active")
+async def toggle_user_active(
+    user_id: str,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_database)
+):
+    """Toggle user active status"""
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    try:
+        user_oid = ObjectId(user_id)
+    except:
+        raise HTTPException(status_code=400, detail="Invalid user ID")
+
+    user = await db.users.find_one({"_id": user_oid})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    new_status = not user.get("is_active", True)
+    await db.users.update_one(
+        {"_id": user_oid},
+        {"$set": {"is_active": new_status}}
+    )
+
+    return {
+        "message": f"User {'activated' if new_status else 'deactivated'}",
+        "is_active": new_status
+    }
+
+
+@router.delete("/admin/users/{user_id}")
+async def delete_user(
+    user_id: str,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_database)
+):
+    """Delete a user"""
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    try:
+        user_oid = ObjectId(user_id)
+    except:
+        raise HTTPException(status_code=400, detail="Invalid user ID")
+
+    result = await db.users.delete_one({"_id": user_oid})
+    
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return {"message": "User deleted successfully"}

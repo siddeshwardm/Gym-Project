@@ -14,9 +14,11 @@ import {
 interface PlanType {
   id: string;
   name: string;
+  displayName: string;
   description: string;
   icon: React.ReactNode;
   color: string;
+  accentColor: string;
   image: string;
   features: string[];
 }
@@ -32,47 +34,53 @@ const PLAN_TYPES: PlanType[] = [
   {
     id: 'home',
     name: 'Home Workout',
-    description: 'Fitness from the comfort of your home',
+    displayName: 'ELITE',
+    description: 'At-center group classes & at-home live workouts',
     icon: <Home className="w-6 h-6" />,
-    color: 'from-blue-500 to-blue-600',
-    image: 'https://images.unsplash.com/photo-1571902943202-507ec2618e8f?w=800&q=80',
+    color: 'from-amber-500 to-amber-600',
+    accentColor: '#FBBF24',
+    image: 'https://images.unsplash.com/photo-1571902943202-507ec2618e8f?w=1200&h=600&fit=crop',
     features: [
       'Video workout library',
+      'At-center group classes',
       'Personalized routines',
       'Progress tracking',
       'Community support',
       'Mobile app access',
-      'No equipment needed',
     ],
   },
   {
     id: 'yoga',
     name: 'Yoga & Meditation',
-    description: 'Flexibility, strength, and inner peace',
+    displayName: 'PRO',
+    description: 'Premium gym access with personal trainer sessions',
     icon: <Leaf className="w-6 h-6" />,
-    color: 'from-green-500 to-green-600',
-    image: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=800&q=80',
+    color: 'from-slate-700 to-slate-800',
+    accentColor: '#F8FAFC',
+    image: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?w=1200&h=600&fit=crop',
     features: [
+      'All PRO gyms access',
+      '2 Sessions/month with trainer',
       'Daily yoga sessions',
       'Meditation classes',
-      'Breathing exercises',
+      'At-home live workouts',
       'Flexibility training',
-      'Mind-body connection',
-      'Beginner to advanced',
     ],
   },
   {
     id: 'gym',
     name: 'Offline Gym Access',
-    description: 'Full access to our modern gym facility',
+    displayName: 'SELECT',
+    description: 'One center of choice with limited sessions at others',
     icon: <Dumbbell className="w-6 h-6" />,
-    color: 'from-purple-500 to-purple-600',
-    image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&q=80',
+    color: 'from-slate-600 to-slate-700',
+    accentColor: '#E2E8F0',
+    image: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=1200&h=600&fit=crop',
     features: [
+      'One center of choice',
+      'Limited sessions at other centers',
       '24/7 Gym access',
-      'Premium equipment',
-      'Personal trainer (2x/month)',
-      'Locker & shower',
+      'At-home live workouts',
       'Group fitness classes',
       'Nutrition guidance',
     ],
@@ -149,20 +157,19 @@ export function MembershipPlans() {
   const currentPrice = calculatePrice(selectedPlanType, selectedDuration);
 
   return (
-    <div className="px-4 py-6 space-y-8">
+    <div className="min-h-screen bg-slate-950 text-white py-8 px-4">
       {/* Header */}
-      <div>
-        <p className="text-muted-foreground text-sm">Membership</p>
-        <h1 className="text-3xl font-bold text-foreground">Choose Your Plan</h1>
-        <p className="text-muted-foreground mt-2">
-          Select from our premium fitness plans tailored to your lifestyle
+      <div className="max-w-7xl mx-auto mb-12">
+        <p className="text-slate-400 text-sm tracking-widest uppercase mb-2">CHOOSE YOUR FITNESS PLAN</p>
+        <h1 className="text-5xl font-bold text-white mb-4">Unlimited Access Plans</h1>
+        <p className="text-slate-300 text-lg max-w-2xl">
+          Select from our premium fitness plans tailored to your lifestyle and goals
         </p>
       </div>
 
-      {/* Plan Type Selection */}
-      <div className="space-y-4">
-        <h2 className="font-semibold text-foreground">1. Select Plan Type</h2>
-        <div className="grid grid-cols-3 gap-4 w-full">
+      {/* Main Hero Cards - Plan Selection */}
+      <div className="max-w-7xl mx-auto mb-16">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           {PLAN_TYPES.map((plan) => (
             <button
               key={plan.id}
@@ -170,47 +177,58 @@ export function MembershipPlans() {
                 setSelectedPlanType(plan.id);
                 setSelectedDuration('monthly');
               }}
-              className={`rounded-xl overflow-hidden transition-all ${
+              className={`relative group rounded-2xl overflow-hidden transition-all transform hover:scale-105 cursor-pointer h-96 ${
                 selectedPlanType === plan.id
-                  ? 'ring-2 ring-secondary shadow-xl'
-                  : 'hover:shadow-lg'
-              }`}
+                  ? 'ring-4 ring-offset-2 ring-offset-slate-950 shadow-2xl'
+                  : 'ring-2 ring-slate-700'
+              } ring-yellow-400`}
             >
-              {/* Image Section */}
-              <div className="relative w-full h-40 overflow-hidden bg-gray-200">
+              {/* Background Image with Overlay */}
+              <div className="absolute inset-0">
                 <img
                   src={plan.image}
                   alt={plan.name}
-                  className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                  className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/30" />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/40 to-black/70" />
               </div>
 
-              {/* Content Section */}
-              <div
-                className={`p-3 ${
-                  selectedPlanType === plan.id
-                    ? `bg-gradient-to-r ${plan.color} text-white`
-                    : 'bg-card text-foreground'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2 flex-1">
-                    <div
-                      className={`mt-0.5 flex-shrink-0 ${
-                        selectedPlanType === plan.id ? 'text-white' : 'text-secondary'
-                      }`}
-                    >
-                      {plan.icon}
+              {/* Content Overlay */}
+              <div className="relative h-full flex flex-col justify-between p-8 z-10">
+                {/* Top - Plan Badge */}
+                <div>
+                  <p className="text-sm font-semibold text-slate-300 tracking-widest uppercase mb-3 opacity-80">
+                    unlimited access to
+                  </p>
+                </div>
+
+                {/* Middle - Plan Name */}
+                <div className="flex-1 flex items-end mb-4">
+                  <h2
+                    className="text-6xl font-black leading-tight"
+                    style={{ color: plan.accentColor }}
+                  >
+                    {plan.displayName}
+                  </h2>
+                </div>
+
+                {/* Bottom - Description & CTA */}
+                <div>
+                  <p className="text-slate-100 text-sm font-medium mb-6 line-clamp-2">
+                    {plan.description}
+                  </p>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-300 font-semibold">
+                        {selectedPlanType === plan.id ? '✓ SELECTED' : 'TAP TO SELECT'}
+                      </span>
                     </div>
-                    <div className="text-left">
-                      <h3 className="font-semibold text-sm">{plan.name}</h3>
-                      <p className="text-xs opacity-90 line-clamp-1">{plan.description}</p>
-                    </div>
+                    {selectedPlanType === plan.id && (
+                      <div className="w-6 h-6 bg-white rounded-full flex items-center justify-center">
+                        <Check className="w-4 h-4 text-slate-950" />
+                      </div>
+                    )}
                   </div>
-                  {selectedPlanType === plan.id && (
-                    <Check className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                  )}
                 </div>
               </div>
             </button>
@@ -218,10 +236,10 @@ export function MembershipPlans() {
         </div>
       </div>
 
-      {/* Duration Selection */}
-      <div className="space-y-4">
-        <h2 className="font-semibold text-foreground">2. Select Duration</h2>
-        <div className="grid grid-cols-2 gap-3">
+      {/* Duration & Pricing Section */}
+      <div className="max-w-7xl mx-auto">
+        <h2 className="text-2xl font-bold text-white mb-6">Select Duration & Get Started</h2>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
           {PLAN_DURATIONS.map((duration) => {
             const pricing = calculatePrice(selectedPlanType, duration.id);
             const savingsPercent =
@@ -233,17 +251,23 @@ export function MembershipPlans() {
               <button
                 key={duration.id}
                 onClick={() => setSelectedDuration(duration.id)}
-                className={`rounded-lg p-4 transition-all text-left ${
+                className={`rounded-xl p-6 transition-all transform hover:scale-105 ${
                   selectedDuration === duration.id
-                    ? 'bg-secondary text-secondary-foreground border-2 border-secondary ring-2 ring-secondary/50'
-                    : 'bg-card border-2 border-border hover:border-secondary/50'
+                    ? 'bg-yellow-400 text-slate-950 ring-2 ring-yellow-300 shadow-xl'
+                    : 'bg-slate-800 text-white border border-slate-700 hover:border-slate-600'
                 }`}
               >
-                <div className="font-semibold">{duration.label}</div>
-                <div className="text-sm opacity-80">₹{pricing.price}</div>
+                <div className={`font-bold text-lg ${selectedDuration === duration.id ? '' : ''}`}>
+                  {duration.label}
+                </div>
+                <div className={`text-sm opacity-80 my-2 ${selectedDuration === duration.id ? '' : ''}`}>
+                  {duration.months === 1 ? 'Billed Monthly' : `${duration.months}-Month Plan`}
+                </div>
+                <div className="text-2xl font-black">₹{pricing.price}</div>
                 {savingsPercent > 0 && (
-                  <div className="text-xs mt-1 flex items-center gap-1 text-green-600">
-                    <TrendingDown className="w-3 h-3" />
+                  <div className={`text-xs mt-2 font-semibold ${
+                    selectedDuration === duration.id ? 'text-slate-700' : 'text-green-400'
+                  }`}>
                     Save {savingsPercent}%
                   </div>
                 )}
@@ -251,187 +275,190 @@ export function MembershipPlans() {
             );
           })}
         </div>
-      </div>
 
-      {/* Plan Features */}
-      <div className="bg-card rounded-xl p-6 space-y-4">
-        <h2 className="font-semibold text-foreground">Features Included</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {currentPlanType?.features.map((feature, idx) => (
-            <div key={idx} className="flex items-center gap-3">
-              <Check className="w-5 h-5 text-green-600 flex-shrink-0" />
-              <span className="text-foreground text-sm">{feature}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Pricing Summary */}
-      <div className="bg-gradient-to-r from-secondary to-secondary/80 rounded-xl p-6 text-secondary-foreground space-y-4">
-        <h2 className="font-semibold text-lg">Order Summary</h2>
-
-        <div className="space-y-2">
-          <div className="flex justify-between items-center">
-            <span>Plan:</span>
-            <span className="font-medium capitalize">{selectedPlanType} ({selectedDuration})</span>
-          </div>
-          <div className="flex justify-between items-center">
-            <span>Duration:</span>
-            <span className="font-medium">
-              {PLAN_DURATIONS.find(d => d.id === selectedDuration)?.label}
-            </span>
-          </div>
-
-          {currentPrice.savings > 0 && (
-            <div className="flex justify-between items-center text-green-100">
-              <span>You Save:</span>
-              <span className="font-medium">₹{currentPrice.savings}</span>
-            </div>
-          )}
-
-          <div className="border-t border-secondary-foreground/20 pt-2 flex justify-between items-center text-lg">
-            <span className="font-semibold">Total Price:</span>
-            <span className="font-bold">₹{currentPrice.price}</span>
+        {/* Plan Features */}
+        <div className="bg-slate-800 rounded-xl p-8 mb-12 border border-slate-700">
+          <h2 className="text-2xl font-bold text-white mb-6">What's Included in {PLAN_TYPES.find(p => p.id === selectedPlanType)?.displayName}</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {currentPlanType?.features.map((feature, idx) => (
+              <div key={idx} className="flex items-start gap-3">
+                <Check className="w-6 h-6 text-yellow-400 flex-shrink-0 mt-0.5" />
+                <span className="text-white text-sm font-medium">{feature}</span>
+              </div>
+            ))}
           </div>
         </div>
 
-        <Button
-          onClick={() => handlePurchase(selectedPlanType, selectedDuration)}
-          disabled={purchasing === `${selectedPlanType}-${selectedDuration}`}
-          className="w-full h-12 bg-white text-secondary font-semibold hover:bg-gray-100"
-        >
-          {purchasing === `${selectedPlanType}-${selectedDuration}` ? (
-            <>
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              Processing...
-            </>
-          ) : (
-            'Continue to Payment'
-          )}
-        </Button>
-      </div>
+        {/* Order Summary Card */}
+        <div className="bg-gradient-to-r from-yellow-400 to-yellow-500 rounded-xl p-8 text-slate-950 mb-12 shadow-2xl">
+          <h2 className="font-bold text-2xl mb-6">Order Summary</h2>
 
-      {/* Information Boxes */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-blue-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-semibold text-blue-900 text-sm">Auto Renewal</h3>
-              <p className="text-xs text-blue-700 mt-1">
-                Your plan will automatically renew at the end of each billing period.
-              </p>
+          <div className="space-y-3 mb-6 bg-white/20 p-4 rounded-lg">
+            <div className="flex justify-between items-center">
+              <span className="font-semibold">Plan:</span>
+              <span className="font-bold uppercase">{PLAN_TYPES.find(p => p.id === selectedPlanType)?.displayName}</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="font-semibold">Duration:</span>
+              <span className="font-bold">{PLAN_DURATIONS.find(d => d.id === selectedDuration)?.label}</span>
+            </div>
+
+            {currentPrice.savings > 0 && (
+              <div className="flex justify-between items-center border-t border-white/30 pt-3">
+                <span className="font-semibold">You Save:</span>
+                <span className="font-bold text-green-700">₹{currentPrice.savings}</span>
+              </div>
+            )}
+
+            <div className="flex justify-between items-center border-t border-white/30 pt-3 text-lg">
+              <span className="font-black">Total Price:</span>
+              <span className="font-black text-2xl">₹{currentPrice.price}</span>
             </div>
           </div>
+
+          <Button
+            onClick={() => handlePurchase(selectedPlanType, selectedDuration)}
+            disabled={purchasing === `${selectedPlanType}-${selectedDuration}`}
+            className="w-full h-12 bg-slate-950 text-yellow-400 font-bold hover:bg-slate-900 transition-colors"
+          >
+            {purchasing === `${selectedPlanType}-${selectedDuration}` ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Processing...
+              </>
+            ) : (
+              'Confirm & Continue to Payment'
+            )}
+          </Button>
         </div>
 
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-          <div className="flex items-start gap-3">
-            <Check className="w-5 h-5 text-green-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-semibold text-green-900 text-sm">Money-Back Guarantee</h3>
-              <p className="text-xs text-green-700 mt-1">
-                Not satisfied? Get a full refund within 7 days, no questions asked.
-              </p>
+        {/* Trust Signals */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
+            <div className="flex items-start gap-4">
+              <Check className="w-6 h-6 text-yellow-400 flex-shrink-0 mt-1" />
+              <div>
+                <h3 className="font-bold text-white mb-2">Auto Renewal</h3>
+                <p className="text-slate-300 text-sm">
+                  Your plan automatically renews, giving you uninterrupted fitness access.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
-          <div className="flex items-start gap-3">
-            <Dumbbell className="w-5 h-5 text-purple-600 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="font-semibold text-purple-900 text-sm">Pause Anytime</h3>
-              <p className="text-xs text-purple-700 mt-1">
-                Pause your membership for up to 3 months without cancelling.
-              </p>
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
+            <div className="flex items-start gap-4">
+              <Check className="w-6 h-6 text-yellow-400 flex-shrink-0 mt-1" />
+              <div>
+                <h3 className="font-bold text-white mb-2">7-Day Money Back</h3>
+                <p className="text-slate-300 text-sm">
+                  Not satisfied? Get a full refund within 7 days, no questions asked.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-slate-800 border border-slate-700 rounded-xl p-6">
+            <div className="flex items-start gap-4">
+              <Check className="w-6 h-6 text-yellow-400 flex-shrink-0 mt-1" />
+              <div>
+                <h3 className="font-bold text-white mb-2">Pause Anytime</h3>
+                <p className="text-slate-300 text-sm">
+                  Pause your membership for up to 3 months without losing it.
+                </p>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Comparison Table */}
-      <div className="bg-card rounded-xl overflow-hidden">
-        <div className="p-6 border-b border-border">
-          <h2 className="font-semibold text-foreground">Pricing Comparison</h2>
-        </div>
+        {/* Pricing Comparison Table */}
+        <div className="bg-slate-800 rounded-xl overflow-hidden border border-slate-700 mb-12">
+          <div className="p-8 border-b border-slate-700">
+            <h2 className="text-2xl font-bold text-white">Complete Pricing Breakdown</h2>
+          </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-muted">
-              <tr>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-foreground">Duration</th>
-                {PLAN_TYPES.map((plan) => (
-                  <th key={plan.id} className="px-6 py-3 text-center text-sm font-semibold text-foreground capitalize">
-                    {plan.name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {PLAN_DURATIONS.map((duration) => (
-                <tr key={duration.id} className="border-t border-border hover:bg-muted/50">
-                  <td className="px-6 py-4 font-medium text-foreground">{duration.label}</td>
-                  {PLAN_TYPES.map((plan) => {
-                    const pricing = calculatePrice(plan.id, duration.id);
-                    return (
-                      <td key={`${plan.id}-${duration.id}`} className="px-6 py-4 text-center">
-                        <div className="font-semibold text-foreground">₹{pricing.price}</div>
-                        {pricing.savings > 0 && (
-                          <div className="text-xs text-green-600">
-                            Save ₹{pricing.savings}
-                          </div>
-                        )}
-                      </td>
-                    );
-                  })}
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-slate-700">
+                <tr>
+                  <th className="px-6 py-4 text-left font-bold text-white">Duration</th>
+                  {PLAN_TYPES.map((plan) => (
+                    <th key={plan.id} className="px-6 py-4 text-center font-bold text-white">
+                      <div className="text-yellow-400 text-sm uppercase tracking-wide">{plan.displayName}</div>
+                      <div className="text-xs text-slate-300">{plan.name}</div>
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-700">
+                {PLAN_DURATIONS.map((duration) => (
+                  <tr key={duration.id} className="hover:bg-slate-700/50">
+                    <td className="px-6 py-4 font-bold text-white">{duration.label}</td>
+                    {PLAN_TYPES.map((plan) => {
+                      const pricing = calculatePrice(plan.id, duration.id);
+                      return (
+                        <td key={`${plan.id}-${duration.id}`} className="px-6 py-4 text-center">
+                          <div className="font-bold text-white text-lg">₹{pricing.price}</div>
+                          {pricing.savings > 0 && (
+                            <div className="text-xs text-green-400 font-semibold">
+                              Save ₹{pricing.savings}
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
 
-      {/* FAQ */}
-      <div className="bg-card rounded-xl p-6 space-y-4">
-        <h2 className="font-semibold text-foreground text-lg">Frequently Asked Questions</h2>
+        {/* FAQ Section */}
+        <div className="bg-slate-800 rounded-xl p-8 border border-slate-700">
+          <h2 className="text-2xl font-bold text-white mb-6">Frequently Asked Questions</h2>
 
-        <div className="space-y-4">
-          <details className="group">
-            <summary className="cursor-pointer font-medium text-foreground hover:text-secondary flex items-center gap-2">
-              <span>Can I combine multiple plans?</span>
-            </summary>
-            <p className="text-muted-foreground text-sm mt-3 ml-6">
-              Yes! You can have multiple plans active simultaneously. For example, you could have both Home Workout and Yoga plans at the same time.
-            </p>
-          </details>
+          <div className="space-y-4">
+            <details className="group bg-slate-700/50 rounded-lg p-4 cursor-pointer hover:bg-slate-700 transition">
+              <summary className="flex items-center justify-between font-semibold text-white">
+                <span>Can I combine multiple plans?</span>
+                <span className="text-yellow-400">+</span>
+              </summary>
+              <p className="text-slate-300 text-sm mt-4 ml-4">
+                Yes! You can have multiple plans active simultaneously. For example, combine Home Workout with Yoga for maximum flexibility.
+              </p>
+            </details>
 
-          <details className="group">
-            <summary className="cursor-pointer font-medium text-foreground hover:text-secondary flex items-center gap-2">
-              <span>What happens if I cancel mid-month?</span>
-            </summary>
-            <p className="text-muted-foreground text-sm mt-3 ml-6">
-              You'll have access until the end of your billing period. We don't offer pro-rata refunds, but you can pause for up to 3 months instead.
-            </p>
-          </details>
+            <details className="group bg-slate-700/50 rounded-lg p-4 cursor-pointer hover:bg-slate-700 transition">
+              <summary className="flex items-center justify-between font-semibold text-white">
+                <span>What happens if I cancel mid-month?</span>
+                <span className="text-yellow-400">+</span>
+              </summary>
+              <p className="text-slate-300 text-sm mt-4 ml-4">
+                You'll have access until the end of your billing period. We recommend pausing instead to retain your membership benefits.
+              </p>
+            </details>
 
-          <details className="group">
-            <summary className="cursor-pointer font-medium text-foreground hover:text-secondary flex items-center gap-2">
-              <span>Can I upgrade or downgrade my plan?</span>
-            </summary>
-            <p className="text-muted-foreground text-sm mt-3 ml-6">
-              Yes! You can change your plan type or duration anytime. If you upgrade, we'll charge the difference. If you downgrade, we'll credit your account.
-            </p>
-          </details>
+            <details className="group bg-slate-700/50 rounded-lg p-4 cursor-pointer hover:bg-slate-700 transition">
+              <summary className="flex items-center justify-between font-semibold text-white">
+                <span>Can I upgrade or downgrade?</span>
+                <span className="text-yellow-400">+</span>
+              </summary>
+              <p className="text-slate-300 text-sm mt-4 ml-4">
+                Yes! Change your plan anytime. Upgrading charges the difference; downgrading credits your account.
+              </p>
+            </details>
 
-          <details className="group">
-            <summary className="cursor-pointer font-medium text-foreground hover:text-secondary flex items-center gap-2">
-              <span>Is there a free trial?</span>
-            </summary>
-            <p className="text-muted-foreground text-sm mt-3 ml-6">
-              We offer a 7-day money-back guarantee on all plans, so essentially you can try risk-free for a week.
-            </p>
-          </details>
+            <details className="group bg-slate-700/50 rounded-lg p-4 cursor-pointer hover:bg-slate-700 transition">
+              <summary className="flex items-center justify-between font-semibold text-white">
+                <span>Is there a free trial?</span>
+                <span className="text-yellow-400">+</span>
+              </summary>
+              <p className="text-slate-300 text-sm mt-4 ml-4">
+                We offer a 7-day money-back guarantee, so you can try any plan risk-free for a full week!
+              </p>
+            </details>
+          </div>
         </div>
       </div>
     </div>

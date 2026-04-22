@@ -10,6 +10,7 @@ import { StatusBadge } from '@/components/mobile/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { adminService, type AdminDashboardResponse } from '@/api/adminService';
+import apiClient from '@/api/client';
 import { AdminQRCodeManager } from '@/components/admin/AdminQRCodeManager';
 import { AdminAttendance } from '@/components/admin/AdminAttendance';
 import { UserProfileView } from '@/components/admin/UserProfileView';
@@ -57,20 +58,53 @@ function AdminDashboard() {
   const { user, logout } = useAuth();
   const [dashboard, setDashboard] = useState<AdminDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [previousCounts, setPreviousCounts] = useState<{ members: number; trainers: number }>({
+    members: 0,
+    trainers: 0,
+  });
+  const [newUsersAlert, setNewUsersAlert] = useState<{ count: number; type: 'member' | 'trainer' } | null>(null);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
         const data = await adminService.getDashboard();
         setDashboard(data);
+
+        // Check for new users
+        if (previousCounts.members > 0 || previousCounts.trainers > 0) {
+          const newMembers = (data.total_members || 0) - previousCounts.members;
+          const newTrainers = (data.total_trainers || 0) - previousCounts.trainers;
+
+          if (newMembers > 0) {
+            setNewUsersAlert({ count: newMembers, type: 'member' });
+            toast.success(`🎉 ${newMembers} new member(s) joined!`);
+          }
+          if (newTrainers > 0) {
+            setNewUsersAlert({ count: newTrainers, type: 'trainer' });
+            toast.success(`🎉 ${newTrainers} new trainer(s) joined!`);
+          }
+        }
+
+        // Update previous counts
+        setPreviousCounts({
+          members: data.total_members || 0,
+          trainers: data.total_trainers || 0,
+        });
       } catch (error) {
         console.error('Failed to fetch dashboard:', error);
       } finally {
         setLoading(false);
       }
     };
+
+    // Initial fetch
     fetchData();
-  }, []);
+
+    // Set up polling to check for new users every 5 seconds
+    const pollInterval = setInterval(fetchData, 5000);
+
+    return () => clearInterval(pollInterval);
+  }, [previousCounts.members, previousCounts.trainers]);
 
   if (loading) {
     return (
@@ -96,6 +130,28 @@ function AdminDashboard() {
           <Avatar src={user?.avatar} name={user?.name || 'Admin'} size="md" />
         </div>
       </div>
+
+      {/* New Users Alert Banner */}
+      {newUsersAlert && (
+        <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-start justify-between">
+          <div className="flex items-start gap-3">
+            <div className="w-3 h-3 bg-green-500 rounded-full mt-2 animate-pulse" />
+            <div>
+              <p className="font-semibold text-green-900">
+                {newUsersAlert.count} New {newUsersAlert.type === 'member' ? 'Member' : 'Trainer'}
+                {newUsersAlert.count > 1 ? 's' : ''} Joined!
+              </p>
+              <p className="text-sm text-green-700">Check the Users page to view their details</p>
+            </div>
+          </div>
+          <button
+            onClick={() => setNewUsersAlert(null)}
+            className="text-green-500 hover:text-green-700"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-3">
@@ -135,8 +191,8 @@ function AdminDashboard() {
         </Link>
         <Link to="/admin/users">
           <Button variant="outline" className="w-full h-14 rounded-xl font-semibold">
-            <Plus className="h-5 w-5 mr-2" />
-            Add User
+            <Users className="h-5 w-5 mr-2" />
+            View Users
           </Button>
         </Link>
       </div>
@@ -189,29 +245,81 @@ function AdminDashboard() {
 function AdminUsers() {
   const [users, setUsers] = useState<UserType[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<'all' | 'trainer' | 'member'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [selectedUser, setSelectedUser] = useState<UserType | null>(null);
+  const [previousUserCount, setPreviousUserCount] = useState<number>(0);
+  const [showNewUsersBadge, setShowNewUsersBadge] = useState(false);
 
-  useEffect(() => {
-    fetchUsers();
-  }, [activeTab]);
-
-  const fetchUsers = async () => {
-    setLoading(true);
+  const fetchUsers = async (silent = false) => {
+    if (!silent) setLoading(true);
+    setRefreshing(true);
     try {
       const role = activeTab === 'all' ? undefined : activeTab;
-      const data = await adminService.getAllUsers(role);
-      setUsers(data || []);
+      // Add cache-busting parameter with current timestamp
+      const timestamp = new Date().getTime();
+      const response: any = await apiClient.get('/dashboard/admin/users', { 
+        params: {
+          ...(role ? { role } : {}),
+          _t: timestamp, // Cache buster
+        },
+      });
+      
+      const newData = Array.isArray(response) ? response : (response?.users || response?.data || []);
+      const currentCount = newData.length;
+
+      console.log(`[Users Tab] Fetched ${currentCount} ${activeTab} users. Previous count was ${previousUserCount}`);
+
+      // Check if new users were added (only if we had previous data)
+      if (previousUserCount > 0 && currentCount > previousUserCount) {
+        const newUserCount = currentCount - previousUserCount;
+        console.log(`[Users Tab] Detected ${newUserCount} NEW USERS!`);
+        
+        toast.success(
+          `🎉 ${newUserCount} new ${
+            newUserCount > 1 ? (activeTab === 'trainer' ? 'trainers' : activeTab === 'member' ? 'members' : 'users') : (activeTab === 'trainer' ? 'trainer' : activeTab === 'member' ? 'member' : 'user')
+          } joined!`
+        );
+        setShowNewUsersBadge(true);
+        setTimeout(() => setShowNewUsersBadge(false), 5000);
+      }
+
+      setUsers(newData);
+      setPreviousUserCount(currentCount);
     } catch (error) {
       console.error('Failed to fetch users:', error);
+      if (!silent) {
+        toast.error('Failed to fetch users');
+      }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
+
+  // Initial fetch on mount
+  useEffect(() => {
+    fetchUsers(true);
+  }, []);
+
+  // Fetch when tab changes
+  useEffect(() => {
+    if (previousUserCount > 0) {
+      fetchUsers(true);
+    }
+  }, [activeTab]);
+
+  // Set up auto-polling every 1.5 seconds for real-time updates
+  useEffect(() => {
+    const pollInterval = setInterval(() => {
+      fetchUsers(true); // Silent mode - no loading spinner
+    }, 1500);
+
+    return () => clearInterval(pollInterval);
+  }, [previousUserCount, activeTab]);
 
   const handleToggleActive = async (userId: string) => {
     try {
@@ -230,12 +338,18 @@ function AdminUsers() {
     try {
       await adminService.deleteUser(selectedUser.id);
       setUsers(users.filter(u => u.id !== selectedUser.id));
+      setPreviousUserCount(previousUserCount - 1);
       toast.success('User deleted successfully');
       setShowDeleteDialog(false);
       setSelectedUser(null);
     } catch (error: any) {
       toast.error(error.response?.data?.detail || 'Failed to delete user');
     }
+  };
+
+  const handleManualRefresh = async () => {
+    await fetchUsers(false);
+    toast.success('Users list refreshed');
   };
 
   const filteredUsers = Array.isArray(users) ? users.filter(u =>
@@ -246,15 +360,45 @@ function AdminUsers() {
   return (
     <div className="px-4 py-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-foreground">Users</h1>
-        <Button
-          size="sm"
-          className="rounded-xl bg-secondary text-secondary-foreground"
-          onClick={() => setShowCreateDialog(true)}
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-foreground">Users</h1>
+          {showNewUsersBadge && (
+            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-green-100 text-green-700 text-xs font-semibold animate-pulse">
+              <span className="w-2 h-2 bg-green-500 rounded-full" />
+              Live
+            </span>
+          )}
+        </div>
+        <button
+          onClick={handleManualRefresh}
+          disabled={refreshing}
+          className="p-2 rounded-lg hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          title="Refresh users list"
         >
-          <Plus className="h-4 w-4 mr-1" />
-          Add
-        </Button>
+          <svg
+            className={`w-5 h-5 text-secondary ${refreshing ? 'animate-spin' : ''}`}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            />
+          </svg>
+        </button>
+      </div>
+
+      {/* Live User Count */}
+      <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
+          <span className="text-sm font-semibold text-blue-900">Live User Tracking (Updates every 1.5s)</span>
+        </div>
+        <span className="text-lg font-bold text-blue-700">{previousUserCount} {activeTab === 'trainer' ? 'Trainer' : activeTab === 'member' ? 'Member' : 'User'}
+          {previousUserCount !== 1 ? 's' : ''}</span>
       </div>
 
       {/* Search */}
@@ -301,7 +445,7 @@ function AdminUsers() {
             filteredUsers.map((user) => (
               <div
                 key={user.id}
-                className="bg-card rounded-xl p-4 flex items-center gap-3 shadow-sm"
+                className="bg-card rounded-xl p-4 flex items-center gap-3 shadow-sm hover:shadow-md transition-shadow"
               >
                 <Avatar
                   src={user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user.name}`}
@@ -315,6 +459,12 @@ function AdminUsers() {
                     <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground capitalize">
                       {user.role}
                     </span>
+                    {user.is_active && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-semibold flex items-center gap-1">
+                        <span className="w-1.5 h-1.5 bg-green-500 rounded-full" />
+                        Online
+                      </span>
+                    )}
                   </div>
                   <p className="text-sm text-muted-foreground truncate">{user.email}</p>
                 </div>
@@ -357,17 +507,6 @@ function AdminUsers() {
         </div>
       )}
 
-      {/* Create User Dialog */}
-      {showCreateDialog && (
-        <CreateUserDialog
-          onClose={() => setShowCreateDialog(false)}
-          onSuccess={() => {
-            fetchUsers();
-            setShowCreateDialog(false);
-          }}
-        />
-      )}
-
       {/* Edit User Dialog */}
       {showEditDialog && selectedUser && (
         <EditUserDialog
@@ -377,7 +516,7 @@ function AdminUsers() {
             setSelectedUser(null);
           }}
           onSuccess={() => {
-            fetchUsers();
+            fetchUsers(true);
             setShowEditDialog(false);
             setSelectedUser(null);
           }}

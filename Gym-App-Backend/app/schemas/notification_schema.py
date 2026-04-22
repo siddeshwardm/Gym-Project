@@ -1,5 +1,6 @@
 from pydantic import BaseModel
 from datetime import datetime
+from typing import Optional
 
 
 class NotificationResponse(BaseModel):
@@ -9,5 +10,5 @@ class NotificationResponse(BaseModel):
     message: str
     type: str
     is_read: bool
-    action_url: str | None = None
+    action_url: Optional[str] = None
     created_at: datetime
