@@ -123,7 +123,7 @@ export const adminService = {
 
   // ===== WORKOUT LIBRARY =====
   getCategories: (): Promise<Category[]> =>
-    apiClient.get('/workout-library/categories'),
+    apiClient.get('/workout-library/categories').then(res => res.categories || []),
 
   createCategory: (categoryData: CreateCategoryRequest): Promise<Category> =>
     apiClient.post('/workout-library/category', categoryData),

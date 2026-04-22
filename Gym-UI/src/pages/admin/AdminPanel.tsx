@@ -755,6 +755,15 @@ function AdminLibrary() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [categoryName, setCategoryName] = useState('');
+  const [categoryDescription, setCategoryDescription] = useState('');
+  const [categoryImage, setCategoryImage] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [showSubtypeModal, setShowSubtypeModal] = useState(false);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [subtypeName, setSubtypeName] = useState('');
+  const [addingSubtype, setAddingSubtype] = useState(false);
 
   useEffect(() => {
     const fetchCategories = async () => {
@@ -780,6 +789,64 @@ function AdminLibrary() {
     }
   };
 
+  const handleAddCategory = async () => {
+    if (!categoryName.trim()) {
+      toast.error('Category name is required');
+      return;
+    }
+    setAdding(true);
+    try {
+      const newCategory = await adminService.createCategory({
+        name: categoryName,
+        description: categoryDescription,
+        image_url: categoryImage || 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=400',
+      });
+      setCategories([...categories, newCategory]);
+      toast.success('Category added successfully');
+      setShowAddModal(false);
+      setCategoryName('');
+      setCategoryDescription('');
+      setCategoryImage('');
+    } catch (error: any) {
+      console.error('Failed to add category:', error);
+      toast.error(error.response?.data?.detail || 'Failed to add category');
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const handleAddSubtype = async () => {
+    if (!subtypeName.trim() || !selectedCategoryId) {
+      toast.error('Subtype name is required');
+      return;
+    }
+    setAddingSubtype(true);
+    try {
+      const newSubtype = await adminService.createSubtype(selectedCategoryId, {
+        name: subtypeName,
+        description: subtypeName,
+      });
+      
+      setCategories(
+        categories.map(cat =>
+          cat.id === selectedCategoryId
+            ? { ...cat, subtypes: [...(cat.subtypes || []), newSubtype] }
+            : cat
+        )
+      );
+      
+      toast.success('Subtype added successfully');
+      setShowSubtypeModal(false);
+      setSubtypeName('');
+      setSelectedCategoryId(null);
+    } catch (error: any) {
+      console.error('Failed to add subtype:', error);
+      toast.error(error.response?.data?.detail || 'Failed to add subtype');
+    } finally {
+      setAddingSubtype(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -792,7 +859,11 @@ function AdminLibrary() {
     <div className="px-4 py-6 space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-foreground">Workout Library</h1>
-        <Button size="sm" className="rounded-xl bg-secondary text-secondary-foreground">
+        <Button 
+          size="sm" 
+          className="rounded-xl bg-secondary text-secondary-foreground"
+          onClick={() => setShowAddModal(true)}
+        >
           <Plus className="h-4 w-4 mr-1" />
           Add
         </Button>
@@ -852,7 +923,13 @@ function AdminLibrary() {
                       No subtypes
                     </p>
                   )}
-                  <button className="w-full p-3 pl-12 text-left rounded-lg border-2 border-dashed border-border hover:border-secondary flex items-center gap-2 text-muted-foreground">
+                  <button 
+                    onClick={() => {
+                      setSelectedCategoryId(cat.id);
+                      setShowSubtypeModal(true);
+                    }}
+                    className="w-full p-3 pl-12 text-left rounded-lg border-2 border-dashed border-border hover:border-secondary flex items-center gap-2 text-muted-foreground"
+                  >
                     <Plus className="h-4 w-4" />
                     <span className="text-sm">Add Subtype</span>
                   </button>
@@ -864,13 +941,143 @@ function AdminLibrary() {
           <div className="bg-card rounded-2xl p-8 text-center">
             <Dumbbell className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
             <p className="text-muted-foreground">No categories found</p>
-            <Button className="mt-4" variant="outline">
+            <Button 
+              className="mt-4" 
+              variant="outline"
+              onClick={() => setShowAddModal(true)}
+            >
               <Plus className="h-4 w-4 mr-2" />
               Add Category
             </Button>
           </div>
         )}
       </div>
+
+      {/* Add Category Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50">
+          <div className="bg-background w-full rounded-t-2xl p-6 space-y-4 animate-in slide-in-from-bottom">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-foreground">Add Category</h2>
+              <button
+                onClick={() => setShowAddModal(false)}
+                className="p-2 rounded-lg hover:bg-muted"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-foreground">Category Name *</label>
+                <Input
+                  value={categoryName}
+                  onChange={(e) => setCategoryName(e.target.value)}
+                  placeholder="e.g., Cardio, Strength, Flexibility"
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-foreground">Description</label>
+                <Input
+                  value={categoryDescription}
+                  onChange={(e) => setCategoryDescription(e.target.value)}
+                  placeholder="Brief description of the category"
+                  className="mt-1"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-medium text-foreground">Image URL</label>
+                <Input
+                  value={categoryImage}
+                  onChange={(e) => setCategoryImage(e.target.value)}
+                  placeholder="https://images.unsplash.com/..."
+                  className="mt-1"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2 pt-4">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setShowAddModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="flex-1 bg-secondary text-secondary-foreground"
+                onClick={handleAddCategory}
+                disabled={adding}
+              >
+                {adding ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Adding...
+                  </>
+                ) : (
+                  'Add Category'
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Subtype Modal */}
+      {showSubtypeModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50">
+          <div className="bg-background w-full rounded-t-2xl p-6 space-y-4 animate-in slide-in-from-bottom">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-foreground">Add Subtype</h2>
+              <button
+                onClick={() => setShowSubtypeModal(false)}
+                className="p-2 rounded-lg hover:bg-muted"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-foreground">Subtype Name *</label>
+                <Input
+                  value={subtypeName}
+                  onChange={(e) => setSubtypeName(e.target.value)}
+                  placeholder="e.g., Running, Cycling, Swimming"
+                  className="mt-1"
+                />
+              </div>
+            </div>
+
+            <div className="flex gap-2 pt-4">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setShowSubtypeModal(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                className="flex-1 bg-secondary text-secondary-foreground"
+                onClick={handleAddSubtype}
+                disabled={addingSubtype}
+              >
+                {addingSubtype ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Adding...
+                  </>
+                ) : (
+                  'Add Subtype'
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
