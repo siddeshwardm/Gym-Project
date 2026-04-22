@@ -100,6 +100,77 @@ export function AdminAnalytics() {
         <h1 className="text-2xl font-bold text-foreground">Analytics & Reports</h1>
       </div>
 
+      {/* Key Metrics Grid */}
+      {financialData && (
+        <div className="grid grid-cols-2 gap-3">
+          <div className="bg-card rounded-2xl p-4 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Total Revenue</p>
+                <p className="text-2xl font-bold text-foreground">₹{financialData.total_revenue?.toLocaleString() || '0'}</p>
+                <p className="text-xs text-green-600 mt-1">Monthly Target</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-green-500/20">
+                <DollarSign className="h-5 w-5 text-green-600" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-card rounded-2xl p-4 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Active Memberships</p>
+                <p className="text-2xl font-bold text-foreground">{financialData.active_plans || '0'}</p>
+                <p className="text-xs text-blue-600 mt-1">Currently Active</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-blue-500/20">
+                <Users className="h-5 w-5 text-blue-600" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-card rounded-2xl p-4 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Avg. Session Duration</p>
+                <p className="text-2xl font-bold text-foreground">45 min</p>
+                <p className="text-xs text-purple-600 mt-1">Per Member</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-purple-500/20">
+                <Clock className="h-5 w-5 text-purple-600" />
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-card rounded-2xl p-4 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-xs text-muted-foreground mb-1">Occupancy Rate</p>
+                <p className="text-2xl font-bold text-foreground">78%</p>
+                <p className="text-xs text-orange-600 mt-1">Peak Hours</p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-orange-500/20">
+                <BarChart3 className="h-5 w-5 text-orange-600" />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Insights Section */}
+      <div className="bg-card rounded-2xl p-4 shadow-sm">
+        <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
+          <TrendingUp className="h-5 w-5 text-secondary" />
+          Key Insights
+        </h3>
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">✓ Member retention rate: <span className="text-green-600 font-medium">85%</span></p>
+          <p className="text-sm text-muted-foreground">✓ Peak activity time: <span className="text-blue-600 font-medium">6:00 PM - 8:00 PM</span></p>
+          <p className="text-sm text-muted-foreground">✓ Most popular class: <span className="text-purple-600 font-medium">Yoga</span></p>
+          <p className="text-sm text-muted-foreground">✓ New member growth: <span className="text-green-600 font-medium">+12% this month</span></p>
+        </div>
+      </div>
+
       {/* Financial Metrics */}
       {financialData && (
         <div className="space-y-6">

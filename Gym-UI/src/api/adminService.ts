@@ -171,16 +171,16 @@ export const adminService = {
 
   // ===== REPORTS & ANALYTICS =====
   getFinancialReports: (): Promise<FinancialReports> =>
-    apiClient.get('/reports/admin/financial-reports'),
+    apiClient.get('/api/admin/financial-reports'),
 
   getRevenueReport: (format: 'csv' | 'pdf' = 'csv', startDate?: string, endDate?: string): Promise<Blob> =>
-    apiClient.get('/reports/admin/revenue-report', {
+    apiClient.get('/api/admin/revenue-report', {
       params: { format, ...(startDate && { start_date: startDate }), ...(endDate && { end_date: endDate }) },
       responseType: 'blob',
     }),
 
   getAttendanceReport: (format: 'csv' | 'pdf' = 'csv', startDate?: string, endDate?: string): Promise<Blob> =>
-    apiClient.get('/reports/admin/attendance-report', {
+    apiClient.get('/api/admin/attendance-report', {
       params: { format, ...(startDate && { start_date: startDate }), ...(endDate && { end_date: endDate }) },
       responseType: 'blob',
     }),
