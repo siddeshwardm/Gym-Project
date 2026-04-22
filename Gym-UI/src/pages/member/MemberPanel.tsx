@@ -4,6 +4,7 @@ import { MobileLayout } from '@/components/mobile/MobileLayout';
 import { BottomNav } from '@/components/mobile/BottomNav';
 import { RoleBasedNavigation } from '@/components/RoleBasedNavigation';
 import { MemberEditProfile } from '@/components/member/MemberEditProfile';
+import { MembershipPlans } from '@/components/member/MembershipPlans';
 import { NotificationsModal } from '@/components/Notifications';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar } from '@/components/mobile/Avatar';
@@ -1682,6 +1683,7 @@ export default function MemberPanel() {
           <Route path="today" element={<TodaysWorkout />} />
           <Route path="library" element={<MemberLibrary />} />
           <Route path="checkin" element={<MemberCheckIn />} />
+          <Route path="membership" element={<MembershipPlans />} />
           <Route path="profile" element={<MemberProfile />} />
           <Route path="*" element={<Navigate to="/member" replace />} />
         </Routes>

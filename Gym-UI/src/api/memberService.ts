@@ -1,6 +1,84 @@
 import apiClient from './client';
 import type { MemberWorkout, MemberStats, Category, MembershipPlan, User } from '@/types/gym';
 
+// ===== MEMBERSHIP INTERFACES =====
+
+export interface MembershipPricingRequest {
+  tier: 'standard' | 'premium' | 'elite';
+  duration: 'monthly' | 'yearly';
+}
+
+export interface MembershipPricingResponse {
+  tier: string;
+  duration: string;
+  months: number;
+  base_monthly_price: number;
+  base_amount: number;
+  discount_percentage: number;
+  discount_amount: number;
+  final_amount: number;
+  valid_until: string;
+  breakdown: Record<string, any>;
+  features: Record<string, any>;
+}
+
+export interface AllMembershipPricingResponse {
+  [key: string]: MembershipPricingResponse[];
+}
+
+export interface MembershipComparisonResponse {
+  tier: string;
+  monthly_option: Record<string, any>;
+  yearly_option: Record<string, any>;
+  savings: Record<string, any>;
+}
+
+export interface MembershipPurchaseRequest {
+  tier: 'standard' | 'premium' | 'elite';
+  duration: 'monthly' | 'yearly';
+}
+
+export interface MembershipPurchaseResponse {
+  message: string;
+  membership_plan: {
+    tier: string;
+    duration: string;
+    amount: number;
+    valid_till: string;
+    is_active: boolean;
+    features: Record<string, any>;
+    purchased_at: string;
+  };
+  pricing_breakdown: Record<string, any>;
+}
+
+export interface MembershipUpdateRequest {
+  member_id: string;
+  tier: 'standard' | 'premium' | 'elite';
+  duration: 'monthly' | 'yearly';
+}
+
+export interface MemberMembershipResponse {
+  member_id: string;
+  membership_plan: {
+    tier: string;
+    duration: string;
+    amount: number;
+    valid_till: string;
+    is_active: boolean;
+    features: Record<string, any>;
+    purchased_at?: string;
+    updated_at?: string;
+    updated_by?: string;
+  } | null;
+  status: string;
+  is_active: boolean;
+}
+
+export interface NotifyExpiringMembershipsResponse {
+  message: string;
+}
+
 export interface MemberDashboardResponse {
   member_name: string;
   total_workouts: number;
@@ -113,4 +191,58 @@ export const memberService = {
 
   selfAssignWorkout: (workoutData: SelfAssignRequest): Promise<any> =>
     apiClient.post('/member-workouts/self-assign-workout', workoutData),
+
+  // ===== MEMBERSHIP API METHODS =====
+
+  /**
+   * Get membership pricing for a specific tier and duration
+   * GET /membership/pricing
+   */
+  getMembershipPricing: (tier: string, duration: string): Promise<MembershipPricingResponse> =>
+    apiClient.get('/membership/pricing', { params: { tier, duration } }),
+
+  /**
+   * Get all available membership pricing options
+   * GET /membership/pricing/all
+   */
+  getAllMembershipPricing: (): Promise<AllMembershipPricingResponse> =>
+    apiClient.get('/membership/pricing/all'),
+
+  /**
+   * Compare monthly vs yearly pricing for a specific tier
+   * GET /membership/pricing/compare/{tier}
+   */
+  compareMembershipPricing: (tier: string): Promise<MembershipComparisonResponse> =>
+    apiClient.get(`/membership/pricing/compare/${tier}`),
+
+  /**
+   * Purchase a membership plan
+   * POST /membership/purchase
+   */
+  purchaseMembership: (purchaseData: MembershipPurchaseRequest): Promise<MembershipPurchaseResponse> =>
+    apiClient.post('/membership/purchase', purchaseData),
+
+  /**
+   * Get a specific member's membership details (Admin/Trainer endpoint)
+   * GET /membership/member/{member_id}
+   */
+  getMemberMembership: (memberId: string): Promise<MemberMembershipResponse> =>
+    apiClient.get(`/membership/member/${memberId}`),
+
+  /**
+   * Update a member's membership (Admin endpoint)
+   * PUT /membership/{member_id}
+   */
+  updateMemberMembership: (memberId: string, updateData: Omit<MembershipUpdateRequest, 'member_id'>): Promise<any> =>
+    apiClient.put(`/membership/${memberId}`, {
+      tier: updateData.tier,
+      duration: updateData.duration,
+    }),
+
+  /**
+   * Notify members whose memberships are expiring soon (Admin endpoint)
+   * POST /membership/notify-expiring-memberships
+   */
+  notifyExpiringMemberships: (daysAhead?: number): Promise<NotifyExpiringMembershipsResponse> =>
+    apiClient.post('/membership/notify-expiring-memberships', {}, { params: { days_ahead: daysAhead || 7 } }),
 };

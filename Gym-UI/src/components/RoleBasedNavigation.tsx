@@ -34,6 +34,7 @@ export function RoleBasedNavigation() {
   const memberNav: NavItem[] = [
     { label: 'Dashboard', href: '/member', icon: <Home className="w-4 h-4" /> },
     { label: 'Workouts', href: '/member/workouts', icon: <Zap className="w-4 h-4" /> },
+    { label: 'Plans', href: '/member/membership', icon: <User className="w-4 h-4" /> },
     { label: 'Profile', href: '/member/profile', icon: <User className="w-4 h-4" /> },
   ];
 
