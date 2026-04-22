@@ -75,13 +75,18 @@ function AdminDashboard() {
           const newMembers = (data.total_members || 0) - previousCounts.members;
           const newTrainers = (data.total_trainers || 0) - previousCounts.trainers;
 
+          console.log(`[Dashboard] Members: ${data.total_members}, Previous: ${previousCounts.members}, New: ${newMembers}`);
+          console.log(`[Dashboard] Trainers: ${data.total_trainers}, Previous: ${previousCounts.trainers}, New: ${newTrainers}`);
+
           if (newMembers > 0) {
             setNewUsersAlert({ count: newMembers, type: 'member' });
             toast.success(`🎉 ${newMembers} new member(s) joined!`);
+            console.log(`[Dashboard] Detected ${newMembers} NEW MEMBERS!`);
           }
           if (newTrainers > 0) {
             setNewUsersAlert({ count: newTrainers, type: 'trainer' });
             toast.success(`🎉 ${newTrainers} new trainer(s) joined!`);
+            console.log(`[Dashboard] Detected ${newTrainers} NEW TRAINERS!`);
           }
         }
 
@@ -160,12 +165,14 @@ function AdminDashboard() {
           label="Total Members"
           value={dashboard?.total_members || 0}
           variant="primary"
+          showBadge={newUsersAlert?.type === 'member'}
         />
         <StatCard
           icon={UserCheck}
           label="Total Trainers"
           value={dashboard?.total_trainers || 0}
           variant="secondary"
+          showBadge={newUsersAlert?.type === 'trainer'}
         />
         <StatCard
           icon={TrendingUp}

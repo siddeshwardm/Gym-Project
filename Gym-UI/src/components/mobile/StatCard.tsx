@@ -12,6 +12,7 @@ interface StatCardProps {
   };
   variant?: 'default' | 'primary' | 'secondary' | 'accent' | 'success' | 'warning';
   className?: string;
+  showBadge?: boolean;
 }
 
 const variantStyles = {
@@ -39,15 +40,26 @@ export function StatCard({
   trend,
   variant = 'default',
   className,
+  showBadge = false,
 }: StatCardProps) {
   return (
     <div
       className={cn(
-        "rounded-2xl p-4 shadow-md transition-all duration-200 hover:shadow-lg",
+        "rounded-2xl p-4 shadow-md transition-all duration-200 hover:shadow-lg relative",
         variantStyles[variant],
         className
       )}
     >
+      {showBadge && (
+        <div className="absolute -top-2 -right-2">
+          <div className="relative">
+            <div className="absolute inset-0 bg-red-400 rounded-full animate-ping opacity-75" />
+            <div className="relative w-4 h-4 bg-red-500 rounded-full flex items-center justify-center">
+              <span className="w-1 h-1 bg-white rounded-full" />
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex items-start justify-between">
         <div
           className={cn(
