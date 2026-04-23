@@ -15,6 +15,8 @@ export function WorkoutCard({ workout, onClick, className }: WorkoutCardProps) {
   const completedExercises = exercises.filter((e) => e.is_completed).length;
   const totalExercises = exercises.length;
   const progress = totalExercises > 0 ? (completedExercises / totalExercises) * 100 : 0;
+  const categoryLabel = workout.category || workout.category_name || 'Workout';
+  const subtypeLabel = workout.subtype || workout.subtype_name || 'Routine';
 
   return (
     <button
@@ -31,8 +33,8 @@ export function WorkoutCard({ workout, onClick, className }: WorkoutCardProps) {
             <Dumbbell className="h-5 w-5 text-primary" />
           </div>
           <div>
-            <h3 className="font-semibold text-foreground">{workout.category}</h3>
-            <p className="text-sm text-muted-foreground">{workout.subtype}</p>
+            <h3 className="font-semibold text-foreground">{categoryLabel}</h3>
+            <p className="text-sm text-muted-foreground">{subtypeLabel}</p>
           </div>
         </div>
         <ChevronRight className="h-5 w-5 text-muted-foreground" />

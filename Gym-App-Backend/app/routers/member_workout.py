@@ -107,6 +107,106 @@ async def convert_workout_to_response(db, workout: dict, include_member_name=Fal
     )
 
 
+# ==================== TRAINER ENDPOINTS ====================
+
+async def build_trainer_member_summary(db, member: dict) -> dict:
+    recent_attendance = await db.attendance.find_one(
+        {"member_id": member["_id"]},
+        sort=[("timestamp", -1)]
+    )
+
+    total_workouts = await db.member_workouts.count_documents({
+        "member_id": member["_id"]
+    })
+    completed_workouts = await db.member_workouts.count_documents({
+        "member_id": member["_id"],
+        "status": "completed"
+    })
+
+    return {
+        "id": str(member["_id"]),
+        "name": member.get("name", ""),
+        "email": member.get("email", ""),
+        "phone_number": member.get("phone_number", ""),
+        "last_attendance": recent_attendance["timestamp"] if recent_attendance else None,
+        "total_workouts": total_workouts,
+        "completed_workouts": completed_workouts,
+        "is_active": member.get("is_active", True),
+    }
+
+@router.get("/trainer/my-members")
+async def get_trainer_members(
+    current_user: User = Depends(require_roles(["trainer"])),
+    db=Depends(get_database)
+):
+    """Get list of members assigned to the trainer"""
+    trainer_id = ObjectId(str(current_user.id))
+    
+    members = await db.users.find({
+        "assigned_trainer": trainer_id,
+        "role": "member"
+    }).to_list(length=None)
+    
+    members_list = []
+    for member in members:
+        members_list.append(await build_trainer_member_summary(db, member))
+    
+    return {
+        "members": members_list,
+        "total": len(members_list)
+    }
+
+
+@router.post("/trainer/add-member")
+async def add_member_to_trainer(
+    member_email: str = Query(...),
+    current_user: User = Depends(require_roles(["trainer"])),
+    db=Depends(get_database)
+):
+    """Add a member to the trainer's list by email"""
+    trainer_id = ObjectId(str(current_user.id))
+    
+    # Find the member
+    member = await db.users.find_one({
+        "email": member_email.lower(),
+        "role": "member"
+    })
+    
+    if not member:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Member with email '{member_email}' not found"
+        )
+    
+    # Check if already assigned
+    if member.get("assigned_trainer") == trainer_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Member is already assigned to you"
+        )
+    
+    # Assign member to trainer
+    await db.users.update_one(
+        {"_id": member["_id"]},
+        {"$set": {"assigned_trainer": trainer_id}}
+    )
+
+    await db.notifications.insert_one({
+        "user_id": member["_id"],
+        "message": f"You have been assigned to trainer {current_user.name}.",
+        "type": "trainer_assigned",
+        "is_read": False,
+        "created_at": datetime.utcnow()
+    })
+
+    updated_member = await db.users.find_one({"_id": member["_id"]})
+    
+    return {
+        "message": f"Successfully added {member['name']} to your member list",
+        "member": await build_trainer_member_summary(db, updated_member)
+    }
+
+
 # ==================== ASSIGNMENT ENDPOINTS ====================
 
 @router.post("/assign", response_model=MemberWorkoutResponse)

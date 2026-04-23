@@ -184,12 +184,73 @@ async def get_current_user_profile(current_user: User = Depends(get_current_user
     return _to_user_response(current_user)
 
 
+@router.get("/trainer/me", response_model=UserResponse)
+async def get_trainer_profile(current_user: User = Depends(get_current_user)):
+    """Get trainer's own profile with all details"""
+    if current_user.role != "trainer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Trainer access required"
+        )
+    return _to_user_response(current_user)
+
+
 @router.patch("/me", response_model=UserResponse)
 async def update_profile(
     payload: ProfileUpdateRequest,
     current_user: User = Depends(get_current_user),
     db=Depends(get_database),
 ):
+    updates: dict = {}
+
+    if payload.name is not None:
+        name = payload.name.strip()
+        if not name:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Name cannot be empty")
+        updates["name"] = name
+
+    if payload.phone_number is not None:
+        phone = payload.phone_number.strip() if payload.phone_number else None
+        if phone:
+            existing_phone = await db.users.find_one(
+                {"phone_number": phone, "_id": {"$ne": ObjectId(str(current_user.id))}}
+            )
+            if existing_phone:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Phone number already registered",
+                )
+        updates["phone_number"] = phone
+
+    if payload.profile_picture_url is not None:
+        updates["profile_picture_url"] = payload.profile_picture_url.strip() or None
+
+    if not updates:
+        return _to_user_response(current_user)
+
+    await db.users.update_one(
+        {"_id": ObjectId(str(current_user.id))},
+        {"$set": updates},
+    )
+
+    updated = await db.users.find_one({"_id": ObjectId(str(current_user.id))})
+    updated = convert_objectid_to_str(updated)
+    return _to_user_response(User(**updated))
+
+
+@router.patch("/trainer/me", response_model=UserResponse)
+async def update_trainer_profile(
+    payload: ProfileUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_database),
+):
+    """Update trainer's own profile"""
+    if current_user.role != "trainer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Trainer access required"
+        )
+    
     updates: dict = {}
 
     if payload.name is not None:

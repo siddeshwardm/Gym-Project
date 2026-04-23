@@ -56,8 +56,10 @@ export interface Exercise {
 export interface MemberWorkout {
   workout_id: string;
   member_id: string;
-  category: string;
-  subtype: string;
+  category?: string;
+  subtype?: string;
+  category_name?: string;
+  subtype_name?: string;
   status: 'assigned' | 'in_progress' | 'completed';
   target_date: string;
   assigned_date: string;

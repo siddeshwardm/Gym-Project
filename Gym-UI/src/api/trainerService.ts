@@ -110,6 +110,9 @@ export const trainerService = {
   getMyMembers: (): Promise<TrainerMembersResponse> =>
     apiClient.get('/member-workouts/trainer/my-members'),
 
+  addMember: (memberEmail: string): Promise<{ message: string; member: TrainerMember }> =>
+    apiClient.post('/member-workouts/trainer/add-member', {}, { params: { member_email: memberEmail } }),
+
   getMemberDetails: (memberId: string): Promise<MemberDetailsResponse> =>
     apiClient.get(`/member-workouts/trainer/member/${memberId}`),
 
@@ -129,8 +132,8 @@ export const trainerService = {
     apiClient.get(`/progress/member/${memberId}`, { params }),
 
   getMyProfile: (): Promise<MemberProfileResponse> =>
-    apiClient.get('/auth/me'),
+    apiClient.get('/auth/trainer/me'),
 
   updateMyProfile: (profileData: Partial<MemberProfileResponse>): Promise<MemberProfileResponse> =>
-    apiClient.patch('/auth/me', profileData),
+    apiClient.patch('/auth/trainer/me', profileData),
 };

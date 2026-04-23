@@ -4,6 +4,8 @@ import { MobileLayout } from '@/components/mobile/MobileLayout';
 import { BottomNav } from '@/components/mobile/BottomNav';
 import { RoleBasedNavigation } from '@/components/RoleBasedNavigation';
 import { TrainerEditProfile } from '@/components/trainer/TrainerEditProfile';
+import { TrainerProfilePage } from './TrainerProfilePage';
+import { AddMemberModal } from '@/components/trainer/AddMemberModal';
 import { NotificationsModal } from '@/components/Notifications';
 import { useAuth } from '@/contexts/AuthContext';
 import { Avatar } from '@/components/mobile/Avatar';
@@ -407,6 +409,33 @@ function TrainerAssign() {
   const [loading, setLoading] = useState(true);
   const [assigning, setAssigning] = useState(false);
 
+  const normalizeMember = (member: Partial<TrainerMember>): TrainerMember => ({
+    id: member.id || '',
+    name: member.name || 'Member',
+    email: member.email || '',
+    phone_number: member.phone_number,
+    last_attendance: member.last_attendance,
+    total_workouts: member.total_workouts || 0,
+    completed_workouts: member.completed_workouts || 0,
+    is_active: member.is_active ?? true,
+  });
+
+  const handleMemberAdded = (member: TrainerMember) => {
+    const normalizedMember = normalizeMember(member);
+
+    setMembers((currentMembers) => {
+      const withoutDuplicate = currentMembers.filter((existing) => existing.id !== normalizedMember.id);
+      return [normalizedMember, ...withoutDuplicate];
+    });
+
+    setSelectedMember(normalizedMember);
+    setSelectedCategory(null);
+    setSelectedSubtype(null);
+    setNotes('');
+    setTargetDate(new Date().toISOString().split('T')[0]);
+    setStep(2);
+  };
+
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -461,7 +490,10 @@ function TrainerAssign() {
 
   return (
     <div className="px-4 py-6 space-y-6">
-      <h1 className="text-2xl font-bold text-foreground">Assign Workout</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-foreground">Assign Workout</h1>
+        <AddMemberModal onMemberAdded={handleMemberAdded} />
+      </div>
 
       {/* Stepper */}
       <div className="flex items-center gap-2">
@@ -490,27 +522,37 @@ function TrainerAssign() {
       {step === 1 && (
         <div className="space-y-4">
           <p className="text-muted-foreground">Select a member</p>
-          {members.map((member) => (
-            <button
-              key={member.id}
-              onClick={() => {
-                setSelectedMember(member);
-                setStep(2);
-              }}
-              className="w-full bg-card rounded-xl p-4 flex items-center gap-3 shadow-sm hover:shadow-md transition-shadow"
-            >
-              <Avatar
-                src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${member.name}`}
-                name={member.name}
-                size="md"
-              />
-              <div className="text-left flex-1">
-                <p className="font-medium text-foreground">{member.name}</p>
-                <p className="text-sm text-muted-foreground">{member.email}</p>
-              </div>
-              <ChevronRight className="h-5 w-5 text-muted-foreground" />
-            </button>
-          ))}
+          {members.length > 0 ? (
+            members.map((member) => (
+              <button
+                key={member.id}
+                onClick={() => {
+                  setSelectedMember(member);
+                  setStep(2);
+                }}
+                className="w-full bg-card rounded-xl p-4 flex items-center gap-3 shadow-sm hover:shadow-md transition-shadow"
+              >
+                <Avatar
+                  src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${member.name}`}
+                  name={member.name}
+                  size="md"
+                />
+                <div className="text-left flex-1">
+                  <p className="font-medium text-foreground">{member.name}</p>
+                  <p className="text-sm text-muted-foreground">{member.email}</p>
+                </div>
+                <ChevronRight className="h-5 w-5 text-muted-foreground" />
+              </button>
+            ))
+          ) : (
+            <div className="bg-card rounded-2xl p-8 text-center shadow-sm">
+              <Users className="h-12 w-12 text-muted-foreground mx-auto mb-3" />
+              <p className="font-medium text-foreground">No members assigned yet</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Add a member to start assigning workouts immediately.
+              </p>
+            </div>
+          )}
         </div>
       )}
 
@@ -802,6 +844,7 @@ export default function TrainerPanel() {
             <Route path="assign" element={<TrainerAssign />} />
             <Route path="assignments" element={<TrainerAssignments />} />
             <Route path="settings" element={<TrainerSettings />} />
+            <Route path="profile" element={<TrainerProfilePage />} />
             <Route path="*" element={<Navigate to="/trainer" replace />} />
           </Routes>
         </div>

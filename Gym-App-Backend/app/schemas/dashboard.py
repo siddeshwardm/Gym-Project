@@ -1,4 +1,4 @@
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from pydantic import BaseModel
 
 
@@ -12,11 +12,24 @@ class AdminDashboardResponse(BaseModel):
 
 
 class TrainerDashboardResponse(BaseModel):
-    assigned_members: List[Dict[str, Any]]
-    member_progress: List[Dict[str, Any]]
+    trainer_name: str = ""
+    total_assigned_members: int = 0
+    total_assigned_workouts: int = 0
+    pending_workouts: int = 0
+    completed_workouts: int = 0
+    today_scheduled_workouts: int = 0
+    completion_rate: float = 0.0
+    assigned_members: List[Dict[str, Any]] = []
+    member_progress: List[Dict[str, Any]] = []
 
 
 class MemberDashboardResponse(BaseModel):
-    progress_summary: Dict[str, Any]
-    attendance_count: int
-    membership_status: Dict[str, Any]
+    member_name: str
+    total_workouts: int
+    completed_workouts: int
+    pending_workouts: int
+    current_streak: int
+    total_attendance: int
+    membership_status: str
+    membership_valid_till: Optional[str] = None
+    assigned_trainer: Optional[Dict[str, Any]] = None

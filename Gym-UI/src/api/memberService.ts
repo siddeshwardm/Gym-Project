@@ -115,6 +115,15 @@ export interface MemberProfileResponse extends User {
   };
 }
 
+export interface TodayWorkoutResponse {
+  date: string;
+  member_id: string;
+  member_name: string;
+  workouts: MemberWorkout[];
+  has_workouts: boolean;
+  suggestion?: string;
+}
+
 export interface WorkoutListResponse {
   workouts: MemberWorkout[];
   total: number;
@@ -162,7 +171,7 @@ export const memberService = {
   updateProfile: (profileData: Partial<MemberProfileResponse>): Promise<MemberProfileResponse> =>
     apiClient.patch('/auth/me', profileData),
 
-  getTodayWorkout: (): Promise<MemberWorkout> =>
+  getTodayWorkout: (): Promise<TodayWorkoutResponse> =>
     apiClient.get('/member-workouts/today'),
 
   getMyWorkouts: (status?: string): Promise<WorkoutListResponse> =>

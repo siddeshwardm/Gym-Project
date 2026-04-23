@@ -70,7 +70,7 @@ function MemberDashboard() {
           memberService.getTodayWorkout().catch(() => null),
         ]);
         setDashboard(dashboardData);
-        setTodayWorkout(workoutData);
+        setTodayWorkout(workoutData?.workouts?.[0] || null);
       } catch (error) {
         console.error('Failed to fetch dashboard:', error);
       } finally {
@@ -1161,6 +1161,7 @@ function MemberProfile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [profile, setProfile] = useState<any>(null);
+  const [assignedTrainer, setAssignedTrainer] = useState<{ id: string; name: string } | null>(null);
   const [formData, setFormData] = useState({
     medical_profile: {
       medical_conditions: [] as string[],
@@ -1189,8 +1190,12 @@ function MemberProfile() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const data = await memberService.getProfile();
+        const [data, dashboardData] = await Promise.all([
+          memberService.getProfile(),
+          memberService.getDashboard().catch(() => null),
+        ]);
         setProfile(data);
+        setAssignedTrainer(dashboardData?.assigned_trainer || null);
         setFormData({
           medical_profile: data.medical_profile || {
             medical_conditions: [],
@@ -1250,6 +1255,10 @@ function MemberProfile() {
     { id: 'physical', label: 'Physical', icon: Activity },
     { id: 'emergency', label: 'Emergency', icon: Phone },
   ];
+  const profileAssignedTrainer =
+    profile?.assigned_trainer && typeof profile.assigned_trainer === 'object'
+      ? profile.assigned_trainer
+      : assignedTrainer;
 
   return (
     <div className="px-4 py-6 space-y-6">
@@ -1307,13 +1316,13 @@ function MemberProfile() {
       <div className="space-y-4">
         {activeTab === 'overview' && (
           <div className="space-y-3">
-            {profile?.assigned_trainer && (
+            {profileAssignedTrainer && (
               <div className="bg-card rounded-xl p-4 shadow-sm">
                 <h3 className="text-sm font-medium text-muted-foreground mb-2">Assigned Trainer</h3>
                 <div className="flex items-center gap-3">
-                  <Avatar name={profile.assigned_trainer.name} size="md" />
+                  <Avatar name={profileAssignedTrainer.name} size="md" />
                   <div>
-                    <p className="font-semibold text-foreground">{profile.assigned_trainer.name}</p>
+                    <p className="font-semibold text-foreground">{profileAssignedTrainer.name}</p>
                     <p className="text-sm text-muted-foreground">Personal Trainer</p>
                   </div>
                 </div>
