@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +9,9 @@ import { Dumbbell, Eye, EyeOff, Loader2 } from 'lucide-react';
 
 export default function SignupPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { signup, isLoading } = useAuth();
+  const signupRole = searchParams.get('role') === 'trainer' ? 'trainer' : 'member';
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -60,7 +62,7 @@ export default function SignupPage() {
         formData.email,
         formData.phone_number || undefined,
         formData.password,
-        'member' // Default to member role
+        signupRole
       );
       // Navigation will be handled by the App.tsx based on user role after signup
       navigate('/');

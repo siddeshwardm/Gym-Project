@@ -121,6 +121,13 @@ export default function LoginPage() {
               Sign Up
             </Link>
           </p>
+
+          <p className="text-center text-sm text-muted-foreground mt-2">
+            Are you a trainer?{' '}
+            <Link to="/signup?role=trainer" className="text-primary font-medium hover:underline">
+              Sign Up here
+            </Link>
+          </p>
         </div>
       </div>
 
