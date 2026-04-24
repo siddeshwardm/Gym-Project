@@ -427,6 +427,134 @@ async def get_all_users(
     return result
 
 
+@router.post("/admin/users")
+async def create_user(
+    user_data: dict,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_database)
+):
+    """Create a new user (admin only)"""
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    # Validate required fields
+    required_fields = ["name", "email", "password", "role"]
+    for field in required_fields:
+        if field not in user_data or not user_data[field]:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Missing required field: {field}"
+            )
+
+    # Check if email already exists
+    existing_user = await db.users.find_one({"email": user_data["email"]})
+    if existing_user:
+        raise HTTPException(
+            status_code=400,
+            detail="Email already registered"
+        )
+
+    # Import password hashing function
+    from app.core.security import get_password_hash
+
+    new_user = {
+        "name": user_data["name"],
+        "email": user_data["email"],
+        "password_hash": get_password_hash(user_data["password"]),
+        "role": user_data["role"],
+        "phone_number": user_data.get("phone_number"),
+        "is_active": True,
+        "created_at": datetime.utcnow(),
+        "is_deleted": False
+    }
+
+    if user_data.get("assigned_trainer"):
+        try:
+            new_user["assigned_trainer"] = ObjectId(user_data["assigned_trainer"])
+        except:
+            raise HTTPException(status_code=400, detail="Invalid trainer ID")
+
+    result = await db.users.insert_one(new_user)
+    new_user["_id"] = result.inserted_id
+    
+    user_dict = convert_objectid_to_str(new_user)
+    return user_dict
+
+
+@router.get("/admin/users/{user_id}")
+async def get_user_profile(
+    user_id: str,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_database)
+):
+    """Get a specific user's profile by ID"""
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    try:
+        user_oid = ObjectId(user_id)
+    except:
+        raise HTTPException(status_code=400, detail="Invalid user ID")
+
+    user = await db.users.find_one({"_id": user_oid})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Convert ObjectId to string for JSON serialization
+    user_dict = convert_objectid_to_str(user)
+    return user_dict
+
+
+@router.put("/admin/users/{user_id}")
+async def update_user(
+    user_id: str,
+    user_data: dict,
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_database)
+):
+    """Update a specific user's information"""
+    if current_user.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+
+    try:
+        user_oid = ObjectId(user_id)
+    except:
+        raise HTTPException(status_code=400, detail="Invalid user ID")
+
+    user = await db.users.find_one({"_id": user_oid})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Only allow updating certain fields
+    allowed_fields = {"name", "email", "phone_number", "profile_picture_url", "is_active"}
+    update_data = {k: v for k, v in user_data.items() if k in allowed_fields}
+
+    if not update_data:
+        raise HTTPException(status_code=400, detail="No valid fields to update")
+
+    result = await db.users.update_one(
+        {"_id": user_oid},
+        {"$set": update_data}
+    )
+
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Fetch and return updated user
+    updated_user = await db.users.find_one({"_id": user_oid})
+    user_dict = convert_objectid_to_str(updated_user)
+    return user_dict
+
+
 @router.put("/admin/users/{user_id}/toggle-active")
 async def toggle_user_active(
     user_id: str,
