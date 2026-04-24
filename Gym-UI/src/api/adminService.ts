@@ -95,18 +95,18 @@ export const adminService = {
 
   // ===== USER MANAGEMENT =====
   getAllUsers: async (role?: 'member' | 'trainer'): Promise<User[]> => {
-    const response: any = await apiClient.get('/admin/users', { params: role ? { role } : {} });
+    const response: any = await apiClient.get('/dashboard/admin/users', { params: role ? { role } : {} });
     return Array.isArray(response) ? response : (response?.users || []);
   },
 
   createUser: (userData: CreateUserRequest): Promise<User> =>
-    apiClient.post('/admin/users', userData),
+    apiClient.post('/dashboard/admin/users', userData),
 
   getUserProfile: (userId: string): Promise<UserProfileResponse> =>
-    apiClient.get(`/admin/users/${userId}`),
+    apiClient.get(`/dashboard/admin/users/${userId}`),
 
   updateUser: (userId: string, userData: Partial<User>): Promise<User> =>
-    apiClient.put(`/admin/users/${userId}`, userData),
+    apiClient.put(`/dashboard/admin/users/${userId}`, userData),
 
   toggleUserActive: (userId: string): Promise<{ message: string; is_active: boolean }> =>
     apiClient.put(`/dashboard/admin/users/${userId}/toggle-active`, {}),
