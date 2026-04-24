@@ -30,6 +30,18 @@ interface UserProfileViewProps {
   onDelete?: () => void;
 }
 
+// Helper function to safely format dates
+const formatDate = (dateValue: any, pattern: string = 'MMM dd, yyyy'): string => {
+  try {
+    if (!dateValue) return 'N/A';
+    const date = new Date(dateValue);
+    if (isNaN(date.getTime())) return 'N/A';
+    return format(date, pattern);
+  } catch (error) {
+    return 'N/A';
+  }
+};
+
 export function UserProfileView({ userId, onClose, onDelete }: UserProfileViewProps) {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<UserProfileResponse | null>(null);
@@ -142,7 +154,7 @@ export function UserProfileView({ userId, onClose, onDelete }: UserProfileViewPr
             <div>
               <p className="text-xs text-muted-foreground">Joined</p>
               <p className="text-sm font-medium text-foreground">
-                {format(new Date(profile.created_at), 'MMM dd, yyyy')}
+                {formatDate(profile.created_at, 'MMM dd, yyyy')}
               </p>
             </div>
           </div>
@@ -328,7 +340,7 @@ export function UserProfileView({ userId, onClose, onDelete }: UserProfileViewPr
                     <div>
                       <p className="text-xs text-muted-foreground mb-1">Date of Birth</p>
                       <p className="text-sm font-medium text-foreground">
-                        {format(new Date(profile.physical_stats.date_of_birth), 'MMM dd, yyyy')}
+                        {formatDate(profile.physical_stats.date_of_birth, 'MMM dd, yyyy')}
                       </p>
                     </div>
 

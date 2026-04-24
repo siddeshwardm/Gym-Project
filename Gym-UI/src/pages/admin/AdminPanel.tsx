@@ -9,6 +9,15 @@ import { StatCard } from '@/components/mobile/StatCard';
 import { StatusBadge } from '@/components/mobile/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { adminService, type AdminDashboardResponse } from '@/api/adminService';
 import apiClient from '@/api/client';
 import { AdminQRCodeManager } from '@/components/admin/AdminQRCodeManager';
@@ -44,6 +53,15 @@ import {
   AlertCircle,
   QrCode,
   Eye,
+  Building2,
+  CalendarDays,
+  CheckCircle,
+  Clock,
+  MessageSquare,
+  Receipt,
+  RotateCcw,
+  Save,
+  ShieldCheck,
 } from 'lucide-react';
 import type { User as UserType, Category } from '@/types/gym';
 
@@ -1082,50 +1100,375 @@ function AdminLibrary() {
   );
 }
 
+function SettingSection({
+  icon: Icon,
+  title,
+  description,
+  status = 'Active',
+  children,
+}: {
+  icon: React.ElementType;
+  title: string;
+  description: string;
+  status?: 'Active' | 'Planned';
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="bg-card rounded-lg border shadow-sm overflow-hidden">
+      <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <div className="rounded-lg bg-secondary/10 p-2">
+            <Icon className="h-5 w-5 text-secondary" />
+          </div>
+          <div>
+            <h2 className="font-semibold text-foreground">{title}</h2>
+            <p className="text-sm text-muted-foreground">{description}</p>
+          </div>
+        </div>
+        <Badge
+          variant={status === 'Active' ? 'secondary' : 'outline'}
+          className="w-fit"
+        >
+          {status}
+        </Badge>
+      </div>
+      <div className="grid gap-4 p-4 md:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+function SettingsField({
+  label,
+  description,
+  children,
+}: {
+  label: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="space-y-2">
+      <span className="text-sm font-medium text-foreground">{label}</span>
+      {children}
+      {description && <span className="block text-xs text-muted-foreground">{description}</span>}
+    </label>
+  );
+}
+
+function SettingsToggleRow({
+  label,
+  description,
+  checked,
+  onCheckedChange,
+}: {
+  label: string;
+  description: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex min-h-16 items-center justify-between gap-4 rounded-lg border bg-background p-3">
+      <div>
+        <p className="text-sm font-medium text-foreground">{label}</p>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
+      <Switch checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  );
+}
+
 function AdminSettings() {
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const [showNotifications, setShowNotifications] = useState(false);
+  const [settings, setSettings] = useState({
+    gymName: 'FitTrack Fitness Center',
+    contactEmail: 'admin@fittrack.local',
+    contactPhone: '+91 98765 43210',
+    openTime: '06:00',
+    closeTime: '22:00',
+    timezone: 'Asia/Kolkata',
+    attendanceMode: 'qr',
+    checkInWindow: '15',
+    autoMarkAbsent: true,
+    qrRefresh: '60',
+    paymentReminders: true,
+    renewalReminderDays: '7',
+    defaultPlan: 'monthly',
+    newMemberAlerts: true,
+    trainerScheduleAlerts: true,
+    overduePaymentAlerts: true,
+    memberSelfSignup: true,
+    requireAdminApproval: true,
+    trainerCanAddMembers: true,
+  });
+
+  const updateSetting = (key: keyof typeof settings, value: string | boolean) => {
+    setSettings((current) => ({ ...current, [key]: value }));
+  };
+
+  const resetSettings = () => {
+    setSettings({
+      gymName: 'FitTrack Fitness Center',
+      contactEmail: 'admin@fittrack.local',
+      contactPhone: '+91 98765 43210',
+      openTime: '06:00',
+      closeTime: '22:00',
+      timezone: 'Asia/Kolkata',
+      attendanceMode: 'qr',
+      checkInWindow: '15',
+      autoMarkAbsent: true,
+      qrRefresh: '60',
+      paymentReminders: true,
+      renewalReminderDays: '7',
+      defaultPlan: 'monthly',
+      newMemberAlerts: true,
+      trainerScheduleAlerts: true,
+      overduePaymentAlerts: true,
+      memberSelfSignup: true,
+      requireAdminApproval: true,
+      trainerCanAddMembers: true,
+    });
+    toast.info('Settings reset to recommended defaults');
+  };
+
+  const saveSettings = () => {
+    toast.success('Settings saved locally. Connect a backend settings endpoint to persist these values.');
+  };
 
   return (
     <div className="px-4 py-6 space-y-6">
-      {/* Header */}
-      <div>
-        <p className="text-muted-foreground text-sm">Admin Panel</p>
-        <h1 className="text-2xl font-bold text-foreground">Settings</h1>
+      <NotificationsModal
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+      />
+
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-muted-foreground text-sm">Admin Panel</p>
+          <h1 className="text-2xl font-bold text-foreground">Gym Settings</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Configure the rules admins use every day, and prepare the settings that should be persisted by upcoming backend endpoints.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" className="rounded-lg" onClick={resetSettings}>
+            <RotateCcw className="mr-2 h-4 w-4" />
+            Reset
+          </Button>
+          <Button className="rounded-lg bg-secondary text-secondary-foreground" onClick={saveSettings}>
+            <Save className="mr-2 h-4 w-4" />
+            Save Settings
+          </Button>
+        </div>
       </div>
 
-      {/* System Settings Section */}
-      <div className="space-y-4">
-        <h2 className="text-lg font-semibold text-foreground">System Settings</h2>
+      <SettingSection
+        icon={Building2}
+        title="Gym Profile"
+        description="Basic information used across member profiles, receipts, and notifications."
+      >
+        <SettingsField label="Gym name">
+          <Input
+            value={settings.gymName}
+            onChange={(event) => updateSetting('gymName', event.target.value)}
+          />
+        </SettingsField>
+        <SettingsField label="Timezone">
+          <Select value={settings.timezone} onValueChange={(value) => updateSetting('timezone', value)}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Asia/Kolkata">Asia/Kolkata</SelectItem>
+              <SelectItem value="UTC">UTC</SelectItem>
+              <SelectItem value="America/New_York">America/New_York</SelectItem>
+              <SelectItem value="Europe/London">Europe/London</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsField>
+        <SettingsField label="Contact email">
+          <Input
+            type="email"
+            value={settings.contactEmail}
+            onChange={(event) => updateSetting('contactEmail', event.target.value)}
+          />
+        </SettingsField>
+        <SettingsField label="Contact phone">
+          <Input
+            value={settings.contactPhone}
+            onChange={(event) => updateSetting('contactPhone', event.target.value)}
+          />
+        </SettingsField>
+      </SettingSection>
 
+      <SettingSection
+        icon={Clock}
+        title="Operating Hours"
+        description="Controls the default gym availability shown to members and trainers."
+        status="Planned"
+      >
+        <SettingsField label="Opening time">
+          <Input
+            type="time"
+            value={settings.openTime}
+            onChange={(event) => updateSetting('openTime', event.target.value)}
+          />
+        </SettingsField>
+        <SettingsField label="Closing time">
+          <Input
+            type="time"
+            value={settings.closeTime}
+            onChange={(event) => updateSetting('closeTime', event.target.value)}
+          />
+        </SettingsField>
+        <SettingsField label="Default plan cycle">
+          <Select value={settings.defaultPlan} onValueChange={(value) => updateSetting('defaultPlan', value)}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="monthly">Monthly</SelectItem>
+              <SelectItem value="quarterly">Quarterly</SelectItem>
+              <SelectItem value="annual">Annual</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsField>
+        <SettingsToggleRow
+          label="Allow member self signup"
+          description="New members can create their own account from signup."
+          checked={settings.memberSelfSignup}
+          onCheckedChange={(checked) => updateSetting('memberSelfSignup', checked)}
+        />
+      </SettingSection>
+
+      <SettingSection
+        icon={CheckCircle}
+        title="Attendance Rules"
+        description="QR and attendance behavior connected to the current attendance module."
+      >
+        <SettingsField label="Check-in mode">
+          <Select value={settings.attendanceMode} onValueChange={(value) => updateSetting('attendanceMode', value)}>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="qr">QR code only</SelectItem>
+              <SelectItem value="manual">Manual only</SelectItem>
+              <SelectItem value="both">QR and manual</SelectItem>
+            </SelectContent>
+          </Select>
+        </SettingsField>
+        <SettingsField label="Late check-in window" description="Minutes after opening before attendance is considered late.">
+          <Input
+            type="number"
+            min="0"
+            value={settings.checkInWindow}
+            onChange={(event) => updateSetting('checkInWindow', event.target.value)}
+          />
+        </SettingsField>
+        <SettingsField label="QR refresh interval" description="Seconds before the active QR code should rotate.">
+          <Input
+            type="number"
+            min="15"
+            value={settings.qrRefresh}
+            onChange={(event) => updateSetting('qrRefresh', event.target.value)}
+          />
+        </SettingsField>
+        <SettingsToggleRow
+          label="Auto mark absent"
+          description="Mark members absent when the attendance window closes."
+          checked={settings.autoMarkAbsent}
+          onCheckedChange={(checked) => updateSetting('autoMarkAbsent', checked)}
+        />
+      </SettingSection>
+
+      <SettingSection
+        icon={Receipt}
+        title="Membership & Billing"
+        description="Payment reminder defaults for memberships and renewals."
+        status="Planned"
+      >
+        <SettingsToggleRow
+          label="Payment reminders"
+          description="Send reminders before plans expire or invoices become overdue."
+          checked={settings.paymentReminders}
+          onCheckedChange={(checked) => updateSetting('paymentReminders', checked)}
+        />
+        <SettingsField label="Renewal reminder" description="Days before membership expiry to notify members.">
+          <Input
+            type="number"
+            min="1"
+            value={settings.renewalReminderDays}
+            onChange={(event) => updateSetting('renewalReminderDays', event.target.value)}
+          />
+        </SettingsField>
+      </SettingSection>
+
+      <SettingSection
+        icon={MessageSquare}
+        title="Notification Triggers"
+        description="Choose which admin alerts should appear in the notification center."
+      >
         <button
-          onClick={() => {
-            console.log('Admin Notifications button clicked!');
-            setShowNotifications(true);
-          }}
-          className="w-full bg-card rounded-xl p-4 flex items-center justify-between shadow-sm hover:shadow-md transition-shadow"
+          onClick={() => setShowNotifications(true)}
+          className="flex min-h-16 items-center justify-between rounded-lg border bg-background p-3 text-left transition-colors hover:bg-muted/60 md:col-span-2"
         >
           <div className="flex items-center gap-3">
             <Bell className="h-5 w-5 text-secondary" />
-            <div className="text-left">
-              <span className="font-medium text-foreground block">Notifications</span>
-              <span className="text-xs text-muted-foreground">System notifications</span>
+            <div>
+              <p className="text-sm font-medium text-foreground">Open notification center</p>
+              <p className="text-xs text-muted-foreground">Review system notifications already connected to the app.</p>
             </div>
           </div>
           <ChevronRight className="h-5 w-5 text-muted-foreground" />
         </button>
+        <SettingsToggleRow
+          label="New member alerts"
+          description="Notify admins when a new member joins."
+          checked={settings.newMemberAlerts}
+          onCheckedChange={(checked) => updateSetting('newMemberAlerts', checked)}
+        />
+        <SettingsToggleRow
+          label="Trainer schedule alerts"
+          description="Notify admins about trainer schedule updates."
+          checked={settings.trainerScheduleAlerts}
+          onCheckedChange={(checked) => updateSetting('trainerScheduleAlerts', checked)}
+        />
+        <SettingsToggleRow
+          label="Overdue payment alerts"
+          description="Highlight unpaid or expired memberships."
+          checked={settings.overduePaymentAlerts}
+          onCheckedChange={(checked) => updateSetting('overduePaymentAlerts', checked)}
+        />
+      </SettingSection>
 
-        <button
-          className="w-full bg-card rounded-xl p-4 flex items-center justify-between shadow-sm hover:shadow-md transition-shadow opacity-50 cursor-not-allowed"
-          disabled
-        >
-          <div className="flex items-center gap-3">
-            <Settings className="h-5 w-5 text-muted-foreground" />
-            <span className="font-medium text-foreground">System Settings</span>
-          </div>
-          <span className="text-xs text-muted-foreground">Coming Soon</span>
-        </button>
-      </div>
+      <SettingSection
+        icon={ShieldCheck}
+        title="Access & Security"
+        description="Admin approval and trainer permissions for user management."
+        status="Planned"
+      >
+        <SettingsToggleRow
+          label="Require admin approval"
+          description="Keep new accounts pending until an admin approves them."
+          checked={settings.requireAdminApproval}
+          onCheckedChange={(checked) => updateSetting('requireAdminApproval', checked)}
+        />
+        <SettingsToggleRow
+          label="Trainer can add members"
+          description="Allow trainers to register members from their panel."
+          checked={settings.trainerCanAddMembers}
+          onCheckedChange={(checked) => updateSetting('trainerCanAddMembers', checked)}
+        />
+        <Button variant="outline" className="h-12 rounded-lg justify-start" onClick={logout}>
+          <Lock className="mr-2 h-4 w-4" />
+          Sign out admin session
+        </Button>
+        <div className="flex min-h-12 items-center gap-2 rounded-lg border bg-muted/40 px-3 text-sm text-muted-foreground">
+          <CalendarDays className="h-4 w-4" />
+          Audit log export is planned for backend implementation.
+        </div>
+      </SettingSection>
     </div>
   );
 }

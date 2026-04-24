@@ -3,7 +3,7 @@ from bson import ObjectId
 from datetime import datetime, date, timedelta
 from typing import List, Dict, Any
 from app.core.database import get_database
-from app.schemas import AdminDashboardResponse, TrainerDashboardResponse, MemberDashboardResponse
+from app.schemas import AdminDashboardResponse, TrainerDashboardResponse, MemberDashboardResponse, UserCreate
 from app.models import User
 from app.utils.dependencies import get_current_user
 from app.utils.helpers import convert_objectid_to_str
@@ -429,7 +429,7 @@ async def get_all_users(
 
 @router.post("/admin/users")
 async def create_user(
-    user_data: dict,
+    user_data: UserCreate,
     current_user: User = Depends(get_current_user),
     db=Depends(get_database)
 ):
@@ -440,17 +440,8 @@ async def create_user(
             detail="Admin access required"
         )
 
-    # Validate required fields
-    required_fields = ["name", "email", "password", "role"]
-    for field in required_fields:
-        if field not in user_data or not user_data[field]:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Missing required field: {field}"
-            )
-
     # Check if email already exists
-    existing_user = await db.users.find_one({"email": user_data["email"]})
+    existing_user = await db.users.find_one({"email": user_data.email})
     if existing_user:
         raise HTTPException(
             status_code=400,
@@ -461,19 +452,19 @@ async def create_user(
     from app.core.security import get_password_hash
 
     new_user = {
-        "name": user_data["name"],
-        "email": user_data["email"],
-        "password_hash": get_password_hash(user_data["password"]),
-        "role": user_data["role"],
-        "phone_number": user_data.get("phone_number"),
+        "name": user_data.name,
+        "email": user_data.email,
+        "password_hash": get_password_hash(user_data.password),
+        "role": user_data.role,
+        "phone_number": user_data.phone_number,
         "is_active": True,
         "created_at": datetime.utcnow(),
         "is_deleted": False
     }
 
-    if user_data.get("assigned_trainer"):
+    if user_data.assigned_trainer:
         try:
-            new_user["assigned_trainer"] = ObjectId(user_data["assigned_trainer"])
+            new_user["assigned_trainer"] = ObjectId(user_data.assigned_trainer)
         except:
             raise HTTPException(status_code=400, detail="Invalid trainer ID")
 
