@@ -46,6 +46,20 @@ export default function SignupPage() {
       return;
     }
 
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email.trim())) {
+      setError('Please enter a valid email address');
+      return;
+    }
+
+    if (formData.phone_number.trim()) {
+      const phoneDigits = formData.phone_number.replace(/\D/g, '');
+      if (phoneDigits.length < 10) {
+        setError('Phone number must be at least 10 digits');
+        return;
+      }
+    }
+
     if (formData.password !== formData.confirmPassword) {
       setError('Passwords do not match');
       return;
