@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from bson import ObjectId
 from datetime import datetime
 from app.core.database import get_database
-from app.schemas.notification_schema import NotificationResponse
+from app.schemas.notification_schema import NotificationResponse, BroadcastRequest, SendToMembersRequest
 from app.models import User
 from app.utils.dependencies import require_roles, require_role
 
@@ -119,14 +119,16 @@ async def get_unread_count(
 
 @router.post("/broadcast", status_code=status.HTTP_201_CREATED)
 async def broadcast_notification(
-    title: str = "Gym Announcement",
-    message: str = "New notification",
-    notification_type: str = "info",
+    payload: BroadcastRequest,
     current_user: User = Depends(require_role("admin")),
     db=Depends(get_database)
 ):
-    """Admin broadcasts a notification to all active members"""
-    members = await db.users.find({"role": "member", "is_active": True}).to_list(length=None)
+    """Admin broadcasts a notification to all active users (optionally filtered by role)."""
+    user_query: dict = {"is_active": True}
+    if payload.target_role:
+        user_query["role"] = payload.target_role
+
+    members = await db.users.find(user_query).to_list(length=None)
     
     if not members:
         return {"message": "No active members found to notify."}
@@ -135,9 +137,9 @@ async def broadcast_notification(
     notifications = [
         {
             "member_id": member["_id"],
-            "title": title,
-            "message": message,
-            "type": notification_type,
+            "title": payload.title,
+            "message": payload.message,
+            "type": payload.type,
             "is_read": False,
             "action_url": None,
             "created_at": now
@@ -149,3 +151,36 @@ async def broadcast_notification(
         "message": f"Broadcast sent to {len(result.inserted_ids)} members.",
         "sent_to": len(result.inserted_ids)
     }
+
+
+@router.post("/send-to-members", status_code=status.HTTP_201_CREATED)
+async def send_to_members(
+    payload: SendToMembersRequest,
+    current_user: User = Depends(require_role("admin")),
+    db=Depends(get_database),
+):
+    """Send a notification to specific members by id."""
+    if not payload.member_ids:
+        raise HTTPException(status_code=400, detail="member_ids is required")
+
+    now = datetime.utcnow()
+    notifications = []
+    for member_id in payload.member_ids:
+        try:
+            oid = ObjectId(member_id)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid member_id")
+        notifications.append(
+            {
+                "member_id": oid,
+                "title": payload.title,
+                "message": payload.message,
+                "type": payload.type,
+                "is_read": False,
+                "action_url": payload.action_url,
+                "created_at": now,
+            }
+        )
+
+    result = await db.notifications.insert_many(notifications)
+    return {"message": "Notifications sent", "sent_to": len(result.inserted_ids)}

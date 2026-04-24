@@ -1,11 +1,28 @@
 from __future__ import annotations
 
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo.uri_parser import parse_uri
 
 from .config import settings
 
 _client: AsyncIOMotorClient | None = None
 _database = None
+
+
+def _resolve_database_name() -> str:
+    if settings.database_name:
+        return settings.database_name
+
+    try:
+        parsed = parse_uri(settings.mongodb_url)
+        db = parsed.get("database")
+        if db:
+            return db
+    except Exception:
+        pass
+
+    # Backwards-compatible fallback.
+    return "gym_management"
 
 
 def _build_client() -> AsyncIOMotorClient:
@@ -31,7 +48,7 @@ async def get_database():
 
     if _client is None:
         _client = _build_client()
-        _database = _client[settings.database_name]
+        _database = _client[_resolve_database_name()]
 
     return _database
 

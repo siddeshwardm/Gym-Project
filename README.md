@@ -117,7 +117,7 @@ MONGODB_URL=mongodb+srv://username:password@cluster.mongodb.net/gym_db
 SECRET_KEY=your-secret-key-here
 
 # Optional
-CORS_ORIGINS=http://localhost:3000,http://localhost:8083
+CORS_ORIGINS=http://localhost:3000,http://localhost:8080
 CLOUDINARY_CLOUD_NAME=your-cloud
 CLOUDINARY_API_KEY=your-key
 CLOUDINARY_API_SECRET=your-secret
@@ -289,8 +289,8 @@ gunicorn -w 4 app.main:app  # For production
 # Kill process on port 8000
 lsof -ti:8000 | xargs kill -9
 
-# Kill process on port 8083
-lsof -ti:8083 | xargs kill -9
+# Kill process on port 8080
+lsof -ti:8080 | xargs kill -9
 ```
 
 ### CORS Errors
@@ -390,7 +390,7 @@ This project is part of an internship program.
 - [ ] Update `.env` files with your credentials
 - [ ] Start backend server
 - [ ] Start frontend server
-- [ ] Access http://localhost:8083
+- [ ] Access http://localhost:8080
 - [ ] Login with test credentials
 - [ ] Explore features for your role
 - [ ] Read documentation

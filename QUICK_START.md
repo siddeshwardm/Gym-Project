@@ -35,7 +35,7 @@ cd Gym-UI
 npm install
 npm run dev
 ```
-✅ Frontend ready at **http://localhost:8083**
+✅ Frontend ready at **http://localhost:8080**
 
 ---
 
@@ -43,7 +43,7 @@ npm run dev
 
 | What | Where | Status |
 |------|-------|--------|
-| Frontend | http://localhost:8083 | ✅ Open in browser |
+| Frontend | http://localhost:8080 | ✅ Open in browser |
 | Backend | http://localhost:8000 | ✅ Running |
 | API Docs | http://localhost:8000/docs | 📖 Reference |
 

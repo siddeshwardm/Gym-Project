@@ -1,18 +1,17 @@
 import apiClient from './client';
 
 export interface Class {
-  _id: string;
+  class_id: string;
   name: string;
-  description: string;
+  description?: string;
   trainer_id: string;
-  trainer_name: string;
-  start_time: string;
-  end_time: string;
-  day_of_week: string;
+  trainer_name?: string;
   capacity: number;
-  current_participants: number;
-  location?: string;
-  is_active: boolean;
+  booked_count: number;
+  available_slots: number;
+  scheduled_at: string;
+  duration: number;
+  status: string;
   created_at: string;
 }
 
@@ -22,18 +21,25 @@ export interface ClassListResponse {
 }
 
 export interface BookingResponse {
-  _id: string;
+  booking_id: string;
   member_id: string;
   class_id: string;
-  class_name: string;
-  booking_date: string;
-  status: 'confirmed' | 'cancelled' | 'completed';
-  created_at: string;
+  booking_status: 'confirmed' | 'cancelled' | 'waitlisted';
+  booked_at: string;
+  cancelled_at?: string;
 }
 
 export interface MyBookingsResponse {
   bookings: BookingResponse[];
   total: number;
+}
+
+export interface ClassCreateRequest {
+  name: string;
+  description?: string;
+  capacity: number;
+  scheduled_at: string;
+  duration: number;
 }
 
 export const classesService = {
@@ -52,7 +58,7 @@ export const classesService = {
     apiClient.get(`/api/classes/${classId}`),
 
   // Create class (trainer/admin only)
-  createClass: (data: Partial<Class>): Promise<Class> =>
+  createClass: (data: ClassCreateRequest): Promise<Class> =>
     apiClient.post('/api/classes', data),
 
   // Update class

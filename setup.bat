@@ -141,7 +141,7 @@ echo    npm run dev
 echo.
 
 echo 4. Access the applications:
-echo    Frontend: http://localhost:8083
+echo    Frontend: http://localhost:8080
 echo    Backend: http://localhost:8000
 echo    API Docs: http://localhost:8000/docs
 echo.

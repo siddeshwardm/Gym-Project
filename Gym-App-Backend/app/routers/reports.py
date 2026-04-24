@@ -19,6 +19,42 @@ except ImportError:
 
 router = APIRouter(prefix="/api", tags=["Reports & Analytics"])
 
+
+@router.get("/progress/member-report")
+async def get_member_report(
+    start_date: str | None = Query(None, description="Start date YYYY-MM-DD"),
+    end_date: str | None = Query(None, description="End date YYYY-MM-DD"),
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_database),
+):
+    """JSON progress summary for the logged-in member (frontend-friendly)."""
+    start = datetime.strptime(start_date, "%Y-%m-%d") if start_date else datetime.utcnow() - timedelta(days=30)
+    end = datetime.strptime(end_date, "%Y-%m-%d") if end_date else datetime.utcnow()
+
+    user_id = ObjectId(str(current_user.id))
+    logs = await db.exercise_progress.find(
+        {"member_id": user_id, "timestamp": {"$gte": start, "$lte": end}}
+    ).sort("timestamp", -1).to_list(length=5000)
+
+    total_logs = len(logs)
+    completed_logs = sum(1 for l in logs if l.get("status") == "completed")
+
+    # Favorite exercises by frequency.
+    freq: dict[str, int] = {}
+    for l in logs:
+        name = l.get("exercise_name") or "Unknown"
+        freq[name] = freq.get(name, 0) + 1
+    favorite_exercises = [k for k, _ in sorted(freq.items(), key=lambda kv: kv[1], reverse=True)[:5]]
+
+    progress_summary = f"Logged {total_logs} exercise entries from {start.date()} to {end.date()}."
+    return {
+        "total_workouts": total_logs,
+        "completed_workouts": completed_logs,
+        "average_duration": 0,
+        "favorite_exercises": favorite_exercises,
+        "progress_summary": progress_summary,
+    }
+
 @router.get("/progress/export")
 async def export_workout_history(
     format: str = Query("csv", description="Export format: csv or pdf"),
@@ -156,12 +192,28 @@ async def export_workout_history(
 
 @router.get("/admin/financial-reports")
 async def get_admin_financial_reports(
+    start_date: str | None = Query(None, description="Start date YYYY-MM-DD"),
+    end_date: str | None = Query(None, description="End date YYYY-MM-DD"),
     current_user: dict = Depends(require_role("admin")),
     db=Depends(get_database)
 ):
-    """Detailed analytics for Admin: MRR, Churn Rate, and Peak Attendance."""
+    """JSON financial analytics (frontend-friendly)."""
+    start = datetime.strptime(start_date, "%Y-%m-%d") if start_date else datetime.utcnow() - timedelta(days=30)
+    end = datetime.strptime(end_date, "%Y-%m-%d") if end_date else datetime.utcnow()
     
-    # 1. MRR Calculation (Sum of all active membership amounts)
+    # Total revenue in period
+    payments = await db.payments.find({"created_at": {"$gte": start, "$lte": end}}).to_list(length=None)
+    total_revenue = float(sum(p.get("amount", 0) for p in payments))
+
+    # New members in period
+    new_members = await db.users.count_documents({"role": "member", "created_at": {"$gte": start, "$lte": end}})
+
+    # Active subscriptions
+    active_subscriptions = await db.subscriptions.count_documents({"status": "active"})
+
+    avg_subscription_value = (total_revenue / active_subscriptions) if active_subscriptions > 0 else 0.0
+
+    # Backwards-compatible MRR (Sum of all active membership amounts)
     pipeline_mrr = [
         {"$match": {"membership_plan.is_active": True}},
         {"$group": {"_id": None, "total": {"$sum": "$membership_plan.amount"}}}
@@ -184,21 +236,29 @@ async def get_admin_financial_reports(
     attendance = await db.attendance.aggregate(pipeline_peak).to_list(24)
     
     return {
+        # Frontend expected keys
+        "total_revenue": round(total_revenue, 2),
+        "new_members": int(new_members),
+        "active_subscriptions": int(active_subscriptions),
+        "avg_subscription_value": round(avg_subscription_value, 2),
+        "churn_rate": round(churn, 2),
+        # Extra keys kept for existing consumers
         "monthly_recurring_revenue": round(mrr, 2),
-        "churn_rate": f"{round(churn, 2)}%",
-        "peak_attendance": [{"hour": f"{h['_id']}:00", "count": h['count']} for h in attendance]
+        "peak_attendance": [{"hour": f"{h['_id']}:00", "count": h["count"]} for h in attendance],
+        "period": {"start_date": start.strftime("%Y-%m-%d"), "end_date": end.strftime("%Y-%m-%d")},
     }
 
 
 @router.get("/admin/revenue-report")
 async def get_revenue_report(
-    format: str = Query("csv", description="Export format: csv or pdf"),
+    period: str | None = Query(None, description="daily/weekly/monthly/yearly (JSON mode)"),
+    format: str | None = Query(None, description="Export format: csv or pdf"),
     start_date: str = Query(None, description="Start date YYYY-MM-DD"),
     end_date: str = Query(None, description="End date YYYY-MM-DD"),
     current_user: dict = Depends(require_role("admin")),
     db=Depends(get_database)
 ):
-    """Generate revenue report for gym payments."""
+    """Generate revenue report (JSON series or CSV/PDF export)."""
     # Parse dates
     start = datetime.strptime(start_date, "%Y-%m-%d") if start_date else datetime.utcnow() - timedelta(days=30)
     end = datetime.strptime(end_date, "%Y-%m-%d") if end_date else datetime.utcnow()
@@ -208,9 +268,32 @@ async def get_revenue_report(
         "created_at": {"$gte": start, "$lte": end}
     }).sort("created_at", -1).to_list(length=None)
 
+    if period:
+        period = period.lower()
+        buckets: dict[str, float] = {}
+        for p in payments:
+            ts = p.get("created_at")
+            if not isinstance(ts, datetime):
+                continue
+            if period == "daily":
+                label = ts.strftime("%Y-%m-%d")
+            elif period == "weekly":
+                label = f"{ts.strftime('%Y')}-W{ts.isocalendar().week:02d}"
+            elif period == "monthly":
+                label = ts.strftime("%Y-%m")
+            elif period == "yearly":
+                label = ts.strftime("%Y")
+            else:
+                raise HTTPException(status_code=400, detail="Invalid period")
+            buckets[label] = buckets.get(label, 0.0) + float(p.get("amount", 0))
+
+        labels = sorted(buckets.keys())
+        revenue = [round(buckets[l], 2) for l in labels]
+        return {"revenue": revenue, "labels": labels}
+
     filename = f"revenue_report_{start.strftime('%Y%m%d')}_{end.strftime('%Y%m%d')}"
 
-    if format.lower() == "pdf":
+    if (format or "csv").lower() == "pdf":
         if not PDF_AVAILABLE:
             raise HTTPException(status_code=500, detail="PDF generation not available. Install reportlab.")
 
@@ -260,7 +343,7 @@ async def get_revenue_report(
             headers={"Content-Disposition": f"attachment; filename={filename}.pdf"}
         )
 
-    # CSV
+    # CSV (default)
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["Date", "Member ID", "Amount", "Status", "Transaction ID"])
@@ -285,13 +368,12 @@ async def get_revenue_report(
 
 @router.get("/admin/attendance-report")
 async def get_attendance_report(
-    format: str = Query("csv", description="Export format: csv or pdf"),
     start_date: str = Query(None, description="Start date YYYY-MM-DD"),
     end_date: str = Query(None, description="End date YYYY-MM-DD"),
     current_user: dict = Depends(require_role("admin")),
     db=Depends(get_database)
 ):
-    """Generate attendance report."""
+    """JSON attendance report (frontend-friendly)."""
     start = datetime.strptime(start_date, "%Y-%m-%d") if start_date else datetime.utcnow() - timedelta(days=30)
     end = datetime.strptime(end_date, "%Y-%m-%d") if end_date else datetime.utcnow()
 
@@ -299,6 +381,60 @@ async def get_attendance_report(
         "timestamp": {"$gte": start, "$lte": end}
     }).sort("timestamp", -1).to_list(length=None)
 
+    total_members = await db.users.count_documents({"role": "member"})
+    checkins_by_member: dict[str, int] = {}
+    peak_by_hour: dict[int, int] = {}
+    for att in attendances:
+        member_id = str(att.get("member_id", ""))
+        checkins_by_member[member_id] = checkins_by_member.get(member_id, 0) + 1
+        ts = att.get("timestamp")
+        if isinstance(ts, datetime):
+            peak_by_hour[ts.hour] = peak_by_hour.get(ts.hour, 0) + 1
+
+    peak_hours = [f"{h:02d}:00" for h, _ in sorted(peak_by_hour.items(), key=lambda kv: kv[1], reverse=True)[:3]]
+
+    # Member attendance details (best-effort names)
+    details = []
+    for member_id, count in sorted(checkins_by_member.items(), key=lambda kv: kv[1], reverse=True)[:200]:
+        member_name = "Unknown"
+        if ObjectId.is_valid(member_id):
+            u = await db.users.find_one({"_id": ObjectId(member_id)}, {"name": 1})
+            if u and u.get("name"):
+                member_name = u["name"]
+        details.append(
+            {
+                "member_id": member_id,
+                "member_name": member_name,
+                "attendance_rate": 0,
+                "check_ins": count,
+            }
+        )
+
+    avg_attendance_rate = 0
+    if total_members > 0:
+        avg_attendance_rate = round(len(attendances) / total_members, 2)
+
+    return {
+        "total_members": int(total_members),
+        "average_attendance_rate": avg_attendance_rate,
+        "peak_hours": peak_hours,
+        "member_attendance_details": details,
+    }
+
+
+@router.get("/admin/attendance-export")
+async def export_attendance_report(
+    format: str = Query("csv", description="Export format: csv or pdf"),
+    start_date: str = Query(None, description="Start date YYYY-MM-DD"),
+    end_date: str = Query(None, description="End date YYYY-MM-DD"),
+    current_user: dict = Depends(require_role("admin")),
+    db=Depends(get_database),
+):
+    """Export attendance report to CSV/PDF."""
+    start = datetime.strptime(start_date, "%Y-%m-%d") if start_date else datetime.utcnow() - timedelta(days=30)
+    end = datetime.strptime(end_date, "%Y-%m-%d") if end_date else datetime.utcnow()
+
+    attendances = await db.attendance.find({"timestamp": {"$gte": start, "$lte": end}}).sort("timestamp", -1).to_list(length=None)
     filename = f"attendance_report_{start.strftime('%Y%m%d')}_{end.strftime('%Y%m%d')}"
 
     if format.lower() == "pdf":
@@ -307,7 +443,7 @@ async def get_attendance_report(
 
         buffer = io.BytesIO()
         c = canvas.Canvas(buffer, pagesize=letter)
-        width, height = letter
+        _, height = letter
 
         c.setFont("Helvetica-Bold", 16)
         c.drawString(100, height - 50, "Attendance Report")
@@ -320,7 +456,6 @@ async def get_attendance_report(
         c.drawString(50, y, "Date")
         c.drawString(120, y, "Time")
         c.drawString(180, y, "Member ID")
-
         y -= 20
         c.setFont("Helvetica", 9)
 
@@ -328,7 +463,6 @@ async def get_attendance_report(
             if y < 50:
                 c.showPage()
                 y = height - 50
-
             ts = att.get("timestamp")
             if isinstance(ts, datetime):
                 date_str = ts.strftime("%Y-%m-%d")
@@ -336,7 +470,6 @@ async def get_attendance_report(
             else:
                 date_str = str(ts)
                 time_str = ""
-
             c.drawString(50, y, date_str)
             c.drawString(120, y, time_str)
             c.drawString(180, y, str(att.get("member_id", "")))
@@ -347,14 +480,12 @@ async def get_attendance_report(
         return StreamingResponse(
             buffer,
             media_type="application/pdf",
-            headers={"Content-Disposition": f"attachment; filename={filename}.pdf"}
+            headers={"Content-Disposition": f"attachment; filename={filename}.pdf"},
         )
 
-    # CSV
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["Date", "Time", "Member ID"])
-
     for att in attendances:
         ts = att.get("timestamp")
         if isinstance(ts, datetime):
@@ -363,16 +494,88 @@ async def get_attendance_report(
         else:
             date_str = str(ts)
             time_str = ""
-
-        writer.writerow([
-            date_str,
-            time_str,
-            str(att.get("member_id", ""))
-        ])
+        writer.writerow([date_str, time_str, str(att.get("member_id", ""))])
 
     output.seek(0)
     return StreamingResponse(
         iter([output.getvalue()]),
         media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename={filename}.csv"}
+        headers={"Content-Disposition": f"attachment; filename={filename}.csv"},
     )
+
+
+@router.get("/admin/members-export")
+async def export_members(
+    format: str = Query("csv", description="Export format: csv or pdf"),
+    role: str | None = Query(None),
+    current_user: dict = Depends(require_role("admin")),
+    db=Depends(get_database),
+):
+    """Export members/users list (CSV/PDF)."""
+    query: dict = {}
+    if role:
+        query["role"] = role
+
+    users = await db.users.find(query, {"email": 1, "name": 1, "role": 1, "phone_number": 1, "created_at": 1}).sort("created_at", -1).to_list(length=None)
+    filename = f"users_{datetime.utcnow().strftime('%Y%m%d')}"
+
+    if format.lower() == "pdf":
+        if not PDF_AVAILABLE:
+            raise HTTPException(status_code=500, detail="PDF generation not available. Install reportlab.")
+
+        buffer = io.BytesIO()
+        c = canvas.Canvas(buffer, pagesize=letter)
+        _, height = letter
+        c.setFont("Helvetica-Bold", 16)
+        c.drawString(100, height - 50, "Users Export")
+        y = height - 80
+        c.setFont("Helvetica", 9)
+        for u in users:
+            if y < 50:
+                c.showPage()
+                y = height - 50
+            c.drawString(50, y, f"{u.get('role','')}\t{u.get('name','')}\t{u.get('email','')}")
+            y -= 12
+        c.save()
+        buffer.seek(0)
+        return StreamingResponse(
+            buffer,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f"attachment; filename={filename}.pdf"},
+        )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["ID", "Role", "Name", "Email", "Phone", "Created At"])
+    for u in users:
+        writer.writerow(
+            [
+                str(u.get("_id", "")),
+                u.get("role", ""),
+                u.get("name", ""),
+                u.get("email", ""),
+                u.get("phone_number", ""),
+                u.get("created_at", ""),
+            ]
+        )
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}.csv"},
+    )
+
+
+@router.get("/reports/history")
+async def get_report_history(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
+    db=Depends(get_database),
+):
+    """
+    Placeholder report history endpoint used by the frontend.
+
+    This project streams exports directly and does not persist generated report rows yet.
+    """
+    return {"reports": [], "total": 0}

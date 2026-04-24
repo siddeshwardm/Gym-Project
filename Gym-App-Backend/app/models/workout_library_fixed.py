@@ -6,7 +6,7 @@ from .user import PyObjectId
 
 
 class Exercise(BaseModel):
-    \"\"\"Exercise model under a subtype\"\"\"
+    """Exercise model under a subtype"""
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     name: str
     description: Optional[str] = None
@@ -25,10 +25,10 @@ class Exercise(BaseModel):
 
 
 class Subtype(BaseModel):
-    \"\"\"Subtype model under a category\"\"\"
+    """Subtype model under a category"""
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     name: str
-    exercises: List[Exercise] = []
+    exercises: List[Exercise] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
     class Config:
@@ -38,11 +38,11 @@ class Subtype(BaseModel):
 
 
 class WorkoutCategory(BaseModel):
-    \"\"\"Main workout category (e.g., Chest, Back, Legs)\"\"\"
+    """Main workout category (e.g., Chest, Back, Legs)"""
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     name: str
     description: Optional[str] = None
-    subtypes: List[Subtype] = []
+    subtypes: List[Subtype] = Field(default_factory=list)
     created_by: PyObjectId  # admin who created this category
     created_at: datetime = Field(default_factory=datetime.utcnow)
 

@@ -66,7 +66,7 @@ npm run dev
 
 | Component | URL | Status |
 |-----------|-----|--------|
-| Frontend | http://localhost:8083 | ✅ React App |
+| Frontend | http://localhost:8080 | ✅ React App |
 | Backend API | http://localhost:8000 | ✅ FastAPI |
 | API Docs | http://localhost:8000/docs | 📖 Swagger |
 | MongoDB | mongodb://localhost:27017 | ✅ Database |
@@ -168,7 +168,7 @@ docker-compose down -v
 2. **Follow the setup instructions** (automated or manual)
 3. **Update configuration** in `.env` if needed
 4. **Start the services** (backend first, then frontend)
-5. **Access the application** at http://localhost:8083
+5. **Access the application** at http://localhost:8080
 6. **Login** with test credentials for your role
 7. **Explore features** specific to your role
 8. **Check documentation** for API details

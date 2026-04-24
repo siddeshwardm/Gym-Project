@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import asyncio
 
+from app.core.config import settings
 from app.core.database import close_database, get_database
 from app.core.database_indexes import create_indexes
 from app.routers import (
@@ -46,8 +47,9 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=settings.cors_origins_list(),
+    # Credentials are only needed for cookie-based auth; JWT in Authorization header doesn't require it.
+    allow_credentials="*" not in settings.cors_origins_list(),
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -56,7 +58,7 @@ app.include_router(auth.router)
 app.include_router(attendance.router)
 app.include_router(workout_library.router)
 app.include_router(member_workout.router)
-app.include_router(progress_new.router, prefix="/api")
+app.include_router(progress_new.router)
 app.include_router(membership.router)
 app.include_router(dashboard.router)
 app.include_router(qr_code.router)

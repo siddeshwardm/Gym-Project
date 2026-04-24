@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from bson import ObjectId
 from datetime import datetime
 from typing import List
+from uuid import uuid4
 from app.core.database import get_database
 from app.schemas import (
     MembershipPlanCreate, MembershipPlanUpdate,
@@ -111,6 +112,34 @@ async def purchase_membership(
         {"$set": {"membership_plan": membership_plan}}
     )
 
+    # Record a payment + subscription (simple internal bookkeeping).
+    now = datetime.utcnow()
+    subscription = {
+        "member_id": ObjectId(str(current_user.id)),
+        "plan_id": plan_data.tier,
+        "plan_name": f"{plan_data.tier}-{plan_data.duration}",
+        "status": "active",
+        "start_date": now,
+        "renewal_date": now,
+        "auto_renew": True,
+        "created_at": now,
+    }
+    sub_result = await db.subscriptions.insert_one(subscription)
+
+    payment = {
+        "member_id": ObjectId(str(current_user.id)),
+        "amount": float(pricing["final_amount"]),
+        "currency": "USD",
+        "payment_method": "membership",
+        "status": "completed",
+        "subscription_id": sub_result.inserted_id,
+        "transaction_id": uuid4().hex,
+        "description": f"Membership purchase: {subscription['plan_name']}",
+        "paid_at": now,
+        "created_at": now,
+    }
+    await db.payments.insert_one(payment)
+
     return {
         "message": "Membership purchased successfully",
         "membership_plan": membership_plan,
@@ -187,10 +216,12 @@ async def update_member_membership(
 
     # Create notification for the member about membership update
     notification = {
-        "user_id": ObjectId(member_id),
+        "member_id": ObjectId(member_id),
+        "title": "Membership updated",
         "message": f"Your membership has been updated to {membership_update.tier} {membership_update.duration}",
         "type": "membership_updated",
         "is_read": False,
+        "action_url": None,
         "created_at": datetime.utcnow()
     }
     await db.notifications.insert_one(notification)
@@ -288,10 +319,12 @@ async def notify_expiring_memberships(
 
         # Create notification
         notification = {
-            "user_id": member["_id"],
+            "member_id": member["_id"],
+            "title": "Membership expiring",
             "message": f"Your {member['membership_plan']['tier']} membership expires in {days_left} days. Renew now to avoid interruption.",
             "type": "membership_expiring",
             "is_read": False,
+            "action_url": None,
             "created_at": datetime.utcnow()
         }
         await db.notifications.insert_one(notification)
@@ -311,4 +344,72 @@ async def notify_expiring_memberships(
 
     return {
         "message": f"Notified {notifications_created} members about expiring memberships, sent {messages_sent} automated messages"
+    }
+
+
+@router.get("/billing-history")
+async def get_billing_history(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=100),
+    current_user: User = Depends(require_role("member")),
+    db=Depends(get_database),
+):
+    """Frontend-friendly billing history endpoint."""
+    skip = (page - 1) * page_size
+    query = {"member_id": ObjectId(str(current_user.id))}
+
+    total = await db.payments.count_documents(query)
+    payments = (
+        await db.payments.find(query)
+        .sort("created_at", -1)
+        .skip(skip)
+        .limit(page_size)
+        .to_list(page_size)
+    )
+
+    return {
+        "payments": [
+            {
+                "_id": str(p["_id"]),
+                "member_id": str(p.get("member_id")),
+                "amount": float(p.get("amount", 0)),
+                "currency": p.get("currency", "USD"),
+                "payment_method": p.get("payment_method") or p.get("payment_provider", "unknown"),
+                "status": p.get("status") or p.get("payment_status", "pending"),
+                "subscription_id": str(p["subscription_id"]) if p.get("subscription_id") else None,
+                "transaction_id": p.get("transaction_id", ""),
+                "description": p.get("description", ""),
+                "paid_at": p.get("paid_at"),
+                "created_at": p.get("created_at"),
+            }
+            for p in payments
+        ],
+        "total": total,
+        "page": page,
+    }
+
+
+@router.get("/subscriptions")
+async def get_subscriptions(
+    current_user: User = Depends(require_role("member")),
+    db=Depends(get_database),
+):
+    """Frontend-friendly subscriptions endpoint."""
+    subs = await db.subscriptions.find({"member_id": ObjectId(str(current_user.id))}).sort("created_at", -1).to_list(200)
+    return {
+        "subscriptions": [
+            {
+                "_id": str(s["_id"]),
+                "member_id": str(s.get("member_id")),
+                "plan_id": s.get("plan_id", ""),
+                "plan_name": s.get("plan_name", ""),
+                "status": s.get("status", ""),
+                "start_date": s.get("start_date"),
+                "renewal_date": s.get("renewal_date"),
+                "auto_renew": bool(s.get("auto_renew", False)),
+                "created_at": s.get("created_at"),
+            }
+            for s in subs
+        ],
+        "total": len(subs),
     }
