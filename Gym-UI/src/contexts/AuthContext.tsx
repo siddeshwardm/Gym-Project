@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useEffect } fr
 import { authService, type LoginRequest, type SignupRequest } from '@/api/authService';
 import type { User, UserRole } from '@/types/gym';
 import { toast } from 'sonner';
+import DailyWeightPrompt from '@/components/weight/DailyWeightPrompt';
 
 interface AuthContextType {
   user: User | null;
@@ -129,6 +130,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <DailyWeightPrompt />
     </AuthContext.Provider>
   );
 }

@@ -80,6 +80,11 @@ async def create_indexes(db: AsyncIOMotorDatabase):
         # Find QR code by token
         await db.qr_codes.create_index("qr_token", unique=True)
 
+        # ==================== DAILY WEIGHT LOGS ====================
+        # One entry per member per day (UTC date string)
+        await db.weight_logs.create_index([("member_id", 1), ("date", 1)], unique=True)
+        await db.weight_logs.create_index([("member_id", 1), ("date", -1)])
+
         print("All database indexes created successfully.")
         print("  - Users: 4 indexes")
         print("  - Workout Categories: 3 indexes")
@@ -87,6 +92,7 @@ async def create_indexes(db: AsyncIOMotorDatabase):
         print("  - Workouts: 3 indexes")
         print("  - Attendance: 3 indexes")
         print("  - QR Codes: 2 indexes")
+        print("  - Weight Logs: 2 indexes")
         print("  Total: 22 indexes for optimal performance")
 
     except Exception as e:

@@ -119,8 +119,10 @@ export const trainerService = {
   getMemberProfile: (memberId: string): Promise<MemberProfileResponse> =>
     apiClient.get(`/member-workouts/trainer/member/${memberId}/profile`),
 
-  getWorkoutLibrary: (): Promise<Category[]> =>
-    apiClient.get('/workout-library/categories'),
+  getWorkoutLibrary: async (): Promise<Category[]> => {
+    const response = await apiClient.get('/workout-library/categories');
+    return (response?.categories ?? response) as Category[];
+  },
 
   assignWorkout: (workoutData: AssignWorkoutRequest): Promise<AssignWorkoutResponse> =>
     apiClient.post('/member-workouts/assign', workoutData),

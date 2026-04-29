@@ -9,7 +9,7 @@ from app.core.database_indexes import create_indexes
 from app.routers import (
     auth, attendance, membership, dashboard, qr_code,
     workout_library, progress_new, member_workout, reports, classes,bookings,availability,
-    payments, messages, notifications, challenges
+    payments, messages, notifications, challenges, weight_log
 
 )
 
@@ -70,6 +70,7 @@ app.include_router(payments.router)
 app.include_router(messages.router)
 app.include_router(notifications.router)
 app.include_router(challenges.router)
+app.include_router(weight_log.router)
 
 
 

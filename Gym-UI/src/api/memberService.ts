@@ -195,8 +195,10 @@ export const memberService = {
   getMembership: (): Promise<{ current_membership: MembershipPlan; days_remaining: number }> =>
     apiClient.get('/membership/member/me'),
 
-  getWorkoutLibrary: (): Promise<Category[]> =>
-    apiClient.get('/workout-library/categories'),
+  getWorkoutLibrary: async (): Promise<Category[]> => {
+    const response = await apiClient.get('/workout-library/categories');
+    return (response?.categories ?? response) as Category[];
+  },
 
   selfAssignWorkout: (workoutData: SelfAssignRequest): Promise<any> =>
     apiClient.post('/member-workouts/self-assign-workout', workoutData),

@@ -54,8 +54,10 @@ export interface SearchExerciseResponse {
 
 export const workoutLibraryService = {
   // Categories
-  getCategories: (): Promise<Category[]> =>
-    apiClient.get('/workout-library/categories'),
+  getCategories: async (): Promise<Category[]> => {
+    const response = await apiClient.get('/workout-library/categories');
+    return (response?.categories ?? response) as Category[];
+  },
 
   getCategoryById: (categoryId: string): Promise<CategoryResponse> =>
     apiClient.get(`/workout-library/category/${categoryId}`),
