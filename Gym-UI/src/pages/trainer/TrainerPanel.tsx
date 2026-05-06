@@ -331,21 +331,21 @@ function MemberProgressView({ member, onBack }: { member: TrainerMember; onBack:
         <div className="bg-card rounded-xl p-4 text-center">
           <Activity className="h-6 w-6 text-primary mx-auto mb-2" />
           <p className="text-2xl font-bold text-foreground">
-            {progress?.total_workouts || 0}
+            {progress?.statistics?.total_workouts || 0}
           </p>
           <p className="text-xs text-muted-foreground">Workouts</p>
         </div>
         <div className="bg-card rounded-xl p-4 text-center">
           <CheckCircle className="h-6 w-6 text-success mx-auto mb-2" />
           <p className="text-2xl font-bold text-foreground">
-            {progress?.completed_workouts || 0}
+            {progress?.statistics?.completed || 0}
           </p>
           <p className="text-xs text-muted-foreground">Completed</p>
         </div>
         <div className="bg-card rounded-xl p-4 text-center">
           <Award className="h-6 w-6 text-warning mx-auto mb-2" />
           <p className="text-2xl font-bold text-foreground">
-            {progress?.completion_rate?.toFixed(0) || 0}%
+            {progress?.statistics?.completion_rate?.toFixed(0) || 0}%
           </p>
           <p className="text-xs text-muted-foreground">Rate</p>
         </div>
@@ -355,12 +355,12 @@ function MemberProgressView({ member, onBack }: { member: TrainerMember; onBack:
       <div>
         <h3 className="text-lg font-semibold text-foreground mb-3">Recent Workouts</h3>
         <div className="space-y-3">
-          {progress?.recent_workouts?.length > 0 ? (
-            progress.recent_workouts.map((workout: any) => (
+          {progress?.workouts && progress.workouts.length > 0 ? (
+            progress.workouts.map((workout: any) => (
               <div key={workout.workout_id} className="bg-card rounded-xl p-4 shadow-sm">
                 <div className="flex items-center justify-between mb-2">
                   <p className="font-medium text-foreground">
-                    {workout.category} - {workout.subtype}
+                    {workout.category_name} - {workout.subtype_name}
                   </p>
                   <span className={`text-xs px-2 py-1 rounded-full ${
                     workout.status === 'completed'
@@ -369,7 +369,7 @@ function MemberProgressView({ member, onBack }: { member: TrainerMember; onBack:
                       ? 'bg-primary/20 text-primary'
                       : 'bg-warning/20 text-warning-foreground'
                   }`}>
-                    {workout.status === 'in_progress' ? 'In Progress' : workout.status}
+                    {workout.status === 'in_progress' ? 'In Progress' : workout.status?.charAt(0).toUpperCase() + workout.status?.slice(1)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-sm text-muted-foreground">
@@ -380,7 +380,7 @@ function MemberProgressView({ member, onBack }: { member: TrainerMember; onBack:
                     </span>
                   </div>
                   <span>
-                    {workout.completed_exercises}/{workout.exercise_count} exercises
+                    {workout.exercises?.filter((ex: any) => ex.is_completed).length || 0}/{workout.exercises?.length || 0} exercises
                   </span>
                 </div>
               </div>
@@ -459,20 +459,35 @@ function TrainerAssign() {
     
     setAssigning(true);
     try {
-      const response = await trainerService.assignWorkout({
+      // Build request object with proper optional fields
+      const requestData: any = {
         member_id: selectedMember.id,
         category_id: selectedCategory.id,
         subtype_id: selectedSubtype.id,
         target_date: targetDate,
-        trainer_notes: notes || undefined,
-      });
-      toast.success(response.message);
+      };
+
+      // Only include trainer_notes if it has a value
+      if (notes && notes.trim()) {
+        requestData.trainer_notes = notes;
+      }
+
+      console.log('Sending workout assignment:', requestData);
+
+      const response = await trainerService.assignWorkout(requestData);
+      
+      // Construct success message from response data
+      const message = `✅ Workout assigned to ${response.member_name || selectedMember.name}\n${response.category_name} - ${response.subtype_name}`;
+      toast.success(message);
+      
       setStep(1);
       setSelectedMember(null);
       setSelectedCategory(null);
       setSelectedSubtype(null);
       setNotes('');
+      setTargetDate(new Date().toISOString().split('T')[0]);
     } catch (error: any) {
+      console.error('Assign workout error:', error);
       const message = error.response?.data?.detail || 'Failed to assign workout';
       toast.error(message);
     } finally {

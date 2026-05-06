@@ -10,6 +10,7 @@ from app.core.security import (
     hash_one_time_token,
 )
 from app.core.config import settings
+from app.core.email_service import EmailService
 from app.schemas import (
     UserCreate,
     UserLogin,
@@ -327,8 +328,7 @@ async def delete_my_account(
 @router.post("/forgot-password", response_model=ForgotPasswordResponse)
 async def forgot_password(payload: ForgotPasswordRequest, db=Depends(get_database)):
     """
-    Creates a one-time password reset token.
-    In production, this token should be emailed to the user.
+    Creates a one-time password reset token and sends it via email.
     """
     user_data = await db.users.find_one({"email": payload.email})
 
@@ -355,10 +355,50 @@ async def forgot_password(payload: ForgotPasswordRequest, db=Depends(get_databas
         }},
     )
 
+    # Send email with reset token
+    try:
+        email_sent = EmailService.send_password_reset_email(
+            recipient_email=user.email,
+            reset_token=reset_token,
+            recipient_name=user.name
+        )
+        if email_sent:
+            print(f"Password reset email sent to {user.email}")
+        else:
+            print(f"Failed to send password reset email to {user.email}")
+    except Exception as e:
+        print(f"Email service error: {str(e)}")
+
     if settings.return_dev_tokens:
         response["reset_token"] = reset_token
 
     return response
+
+
+@router.post("/verify-reset-token")
+async def verify_reset_token(payload: dict, db=Depends(get_database)):
+    """Verify if a password reset token is valid without consuming it"""
+    token = payload.get("token")
+    if not token:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Token is required")
+    
+    token_hash = hash_one_time_token(token)
+    
+    user_data = await db.users.find_one({"password_reset_token_hash": token_hash})
+    if not user_data:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired token")
+    
+    user_data = convert_objectid_to_str(user_data)
+    user = User(**user_data)
+    
+    expires_at = getattr(user, "password_reset_expires_at", None)
+    if not expires_at or expires_at < datetime.utcnow():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired token")
+    
+    if getattr(user, "is_deleted", False) or not user.is_active:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired token")
+    
+    return {"message": "Token is valid"}
 
 
 @router.post("/reset-password", response_model=ResetPasswordResponse)

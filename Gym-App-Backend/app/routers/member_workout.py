@@ -207,6 +207,75 @@ async def add_member_to_trainer(
     }
 
 
+@router.get("/trainer/member/{member_id}/workouts")
+async def get_trainer_member_workouts(
+    member_id: str,
+    status: Optional[str] = Query(None),
+    current_user: User = Depends(require_roles(["trainer"])),
+    db=Depends(get_database)
+):
+    """Get all workouts assigned to a specific member (trainer view)"""
+    trainer_id = ObjectId(str(current_user.id))
+    
+    try:
+        member_oid = ObjectId(member_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid member_id format"
+        )
+    
+    # Verify member exists and is assigned to this trainer
+    member = await db.users.find_one({"_id": member_oid})
+    if not member:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Member not found"
+        )
+    
+    if member.get("assigned_trainer") != trainer_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Member is not assigned to you"
+        )
+    
+    # Build query for member's workouts
+    query = {"member_id": member_oid}
+    if status:
+        query["status"] = status
+    
+    # Fetch workouts
+    workouts = await db.member_workouts.find(query).sort("target_date", -1).to_list(length=None)
+    
+    # Convert to response format
+    workout_responses = []
+    for workout in workouts:
+        try:
+            workout_responses.append(await convert_workout_to_response(db, workout))
+        except Exception as e:
+            print(f"Error converting workout {workout['_id']}: {e}")
+            continue
+    
+    # Calculate statistics
+    total_workouts = len(workouts)
+    completed_count = len([w for w in workouts if w["status"] == "completed"])
+    in_progress_count = len([w for w in workouts if w["status"] == "in_progress"])
+    assigned_count = len([w for w in workouts if w["status"] == "assigned"])
+    
+    completion_rate = (completed_count / total_workouts * 100) if total_workouts > 0 else 0
+    
+    return {
+        "statistics": {
+            "total_workouts": total_workouts,
+            "completed": completed_count,
+            "in_progress": in_progress_count,
+            "pending": assigned_count,
+            "completion_rate": completion_rate
+        },
+        "workouts": workout_responses
+    }
+
+
 # ==================== ASSIGNMENT ENDPOINTS ====================
 
 @router.post("/assign", response_model=MemberWorkoutResponse)

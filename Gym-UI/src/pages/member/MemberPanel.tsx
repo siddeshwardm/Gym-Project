@@ -235,6 +235,7 @@ function MemberWorkouts() {
   const [workouts, setWorkouts] = useState<MemberWorkout[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>('all');
+  const [completing, setCompleting] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchWorkouts = async () => {
@@ -250,6 +251,24 @@ function MemberWorkouts() {
     };
     fetchWorkouts();
   }, [filter]);
+
+  const handleQuickComplete = async (e: React.MouseEvent, workoutId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCompleting(workoutId);
+    try {
+      await memberService.completeWorkout(workoutId, { member_feedback: 'Completed' });
+      toast.success('Workout completed! ✅');
+      // Refresh the list
+      const status = filter === 'all' ? undefined : filter;
+      const response = await memberService.getMyWorkouts(status);
+      setWorkouts(response.workouts || []);
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || 'Failed to complete workout');
+    } finally {
+      setCompleting(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -280,9 +299,25 @@ function MemberWorkouts() {
       <div className="space-y-3">
         {workouts.length > 0 ? (
           workouts.map((workout) => (
-            <Link key={workout.workout_id} to={`/member/workouts/${workout.workout_id}`}>
-              <WorkoutCard workout={workout} />
-            </Link>
+            <div key={workout.workout_id} className="flex items-center gap-2 group">
+              <Link to={`/member/workouts/${workout.workout_id}`} className="flex-1">
+                <WorkoutCard workout={workout} />
+              </Link>
+              {workout.status !== 'completed' && (
+                <button
+                  onClick={(e) => handleQuickComplete(e, workout.workout_id)}
+                  disabled={completing === workout.workout_id}
+                  className="flex-shrink-0 p-3 rounded-lg bg-success/20 hover:bg-success/30 transition-colors disabled:opacity-50 group-hover:opacity-100 opacity-0"
+                  title="Mark as completed"
+                >
+                  {completing === workout.workout_id ? (
+                    <Loader2 className="h-5 w-5 text-success animate-spin" />
+                  ) : (
+                    <Check className="h-5 w-5 text-success" />
+                  )}
+                </button>
+              )}
+            </div>
           ))
         ) : (
           <div className="bg-card rounded-2xl p-8 text-center">
@@ -933,17 +968,23 @@ function TodaysWorkout() {
 
       {/* Complete Workout Button */}
       {workout.status !== 'completed' && (
-        <Button
-          onClick={() => {
-            const feedback = prompt('How was your workout? (Optional)');
-            if (feedback !== null) completeWorkout(feedback);
-          }}
-          disabled={completedCount < totalCount}
-          className="w-full h-12 rounded-xl bg-success text-white font-semibold"
-        >
-          <Check className="h-5 w-5 mr-2" />
-          Complete Workout
-        </Button>
+        <div className="space-y-3">
+          <Button
+            onClick={() => {
+              const feedback = prompt('How was your workout? (Optional)');
+              if (feedback !== null) completeWorkout(feedback);
+            }}
+            className="w-full h-12 rounded-xl bg-success text-white font-semibold hover:bg-success/90"
+          >
+            <Check className="h-5 w-5 mr-2" />
+            {completedCount === totalCount ? 'Complete Workout' : `Complete Workout (${completedCount}/${totalCount})`}
+          </Button>
+          {completedCount < totalCount && (
+            <p className="text-xs text-muted-foreground text-center">
+              💡 Tip: Log your exercises first for better tracking, or complete without logging
+            </p>
+          )}
+        </div>
       )}
 
       {workout.status === 'completed' && (

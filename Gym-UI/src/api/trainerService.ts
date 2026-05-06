@@ -63,13 +63,23 @@ export interface AssignWorkoutRequest {
 }
 
 export interface AssignWorkoutResponse {
-  message: string;
   workout_id: string;
-  member_name: string;
-  category: string;
-  subtype: string;
+  member_id: string;
+  member_name?: string;
+  assigned_by: string;
+  assigned_by_name?: string;
+  assignment_type: string;
+  assigned_date: string;
   target_date: string;
-  exercise_count: number;
+  category_id: string;
+  category_name: string;
+  subtype_id: string;
+  subtype_name: string;
+  exercises: any[];
+  status: string;
+  completion_date?: string;
+  trainer_notes?: string;
+  member_feedback?: string;
 }
 
 export interface MemberProgressResponse {
@@ -130,8 +140,8 @@ export const trainerService = {
   getMyAssignments: (params?: { status?: string; member_id?: string }): Promise<TrainerAssignmentsResponse> =>
     apiClient.get('/member-workouts/trainer/assignments', { params }),
 
-  getMemberProgress: (memberId: string, params?: { date_from?: string; date_to?: string }): Promise<MemberProgressResponse> =>
-    apiClient.get(`/progress/member/${memberId}`, { params }),
+  getMemberProgress: (memberId: string, params?: { status?: string }): Promise<MemberProgressResponse> =>
+    apiClient.get(`/member-workouts/trainer/member/${memberId}/workouts`, { params }),
 
   getMyProfile: (): Promise<MemberProfileResponse> =>
     apiClient.get('/auth/trainer/me'),

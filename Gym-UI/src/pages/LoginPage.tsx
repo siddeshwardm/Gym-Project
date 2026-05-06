@@ -109,7 +109,10 @@ export default function LoginPage() {
 
           {/* Forgot Password */}
           <div className="text-center mt-4">
-            <button className="text-sm text-primary hover:underline">
+            <button 
+              onClick={() => navigate('/forgot-password')}
+              className="text-sm text-primary hover:underline"
+            >
               Forgot Password?
             </button>
           </div>
