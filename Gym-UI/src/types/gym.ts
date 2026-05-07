@@ -50,7 +50,10 @@ export interface Exercise {
   description?: string;
   default_sets: number;
   default_reps: number;
-  muscle_group?: string;
+  muscle_groups?: string[];
+  equipment?: string[];
+  media_url?: string;
+  thumbnail_url?: string;
 }
 
 export interface MemberWorkout {
@@ -76,6 +79,7 @@ export interface AssignedExercise {
   default_reps: number;
   completed_sets: CompletedSet[];
   is_completed: boolean;
+  status?: 'not_started' | 'in_progress' | 'completed';
   notes?: string;
 }
 

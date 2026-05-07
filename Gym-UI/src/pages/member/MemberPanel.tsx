@@ -860,7 +860,12 @@ function TodaysWorkout() {
     const fetchWorkout = async () => {
       try {
         const data = await memberService.getTodayWorkout();
-        setWorkout(data);
+        const workouts = (data as any)?.workouts || [];
+        const chosen =
+          workouts.find((w: any) => w.status !== 'completed') ||
+          workouts[0] ||
+          null;
+        setWorkout(chosen);
       } catch (error) {
         console.error('Failed to fetch today\'s workout:', error);
       } finally {
@@ -877,12 +882,29 @@ function TodaysWorkout() {
         actual_reps: reps,
         actual_weight: weight,
       });
+      // Mark as in progress on first activity (unless already completed)
+      const current = workout.exercises?.find((ex: any) => ex.exercise_id === exerciseId);
+      if (current && !current.is_completed && (current.status === 'not_started' || !current.status)) {
+        await memberService.updateExerciseStatus(workout.workout_id, exerciseId, { status: 'in_progress' });
+      }
       toast.success('Sets logged successfully');
       // Refresh workout
       const updated = await memberService.getWorkoutDetails(workout.workout_id);
       setWorkout(updated);
     } catch (error: any) {
       toast.error(error.response?.data?.detail || 'Failed to log sets');
+    }
+  };
+
+  const updateExerciseStatus = async (exerciseId: string, status: 'not_started' | 'in_progress' | 'completed') => {
+    if (!workout) return;
+    try {
+      await memberService.updateExerciseStatus(workout.workout_id, exerciseId, { status });
+      const updated = await memberService.getWorkoutDetails(workout.workout_id);
+      setWorkout(updated);
+      toast.success('Status updated');
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || 'Failed to update status');
     }
   };
 
@@ -962,6 +984,7 @@ function TodaysWorkout() {
             expanded={expandedExercise === exercise.exercise_id}
             onToggle={() => setExpandedExercise(expandedExercise === exercise.exercise_id ? null : exercise.exercise_id)}
             onLogSet={logSet}
+            onUpdateStatus={updateExerciseStatus}
           />
         ))}
       </div>
@@ -1000,7 +1023,7 @@ function TodaysWorkout() {
   );
 }
 
-function ExerciseCard({ exercise, workoutId, expanded, onToggle, onLogSet }: any) {
+function ExerciseCard({ exercise, workoutId, expanded, onToggle, onLogSet, onUpdateStatus }: any) {
   const [sets, setSets] = useState<number[]>(Array(exercise.default_sets).fill(exercise.default_reps));
   const [weight, setWeight] = useState(0);
   const [logging, setLogging] = useState(false);
@@ -1013,6 +1036,9 @@ function ExerciseCard({ exercise, workoutId, expanded, onToggle, onLogSet }: any
       setLogging(false);
     }
   };
+
+  const currentStatus: 'not_started' | 'in_progress' | 'completed' =
+    exercise.is_completed ? 'completed' : (exercise.status || 'not_started');
 
   return (
     <div className="bg-card rounded-xl shadow-sm overflow-hidden">
@@ -1030,6 +1056,20 @@ function ExerciseCard({ exercise, workoutId, expanded, onToggle, onLogSet }: any
           {exercise.is_completed && (
             <CheckCircle className="h-6 w-6 text-success ml-3" />
           )}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between">
+          <span className="text-xs text-muted-foreground">Status</span>
+          <select
+            value={currentStatus}
+            onChange={(e) => onUpdateStatus?.(exercise.exercise_id, e.target.value)}
+            className="h-9 px-3 rounded-lg border border-border bg-background text-sm"
+            disabled={logging}
+          >
+            <option value="not_started">Not started</option>
+            <option value="in_progress">In progress</option>
+            <option value="completed">Completed</option>
+          </select>
         </div>
       </div>
 

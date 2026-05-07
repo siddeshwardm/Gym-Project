@@ -773,6 +773,7 @@ function AdminLibrary() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [expandedSubtype, setExpandedSubtype] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [categoryName, setCategoryName] = useState('');
   const [categoryDescription, setCategoryDescription] = useState('');
@@ -782,6 +783,13 @@ function AdminLibrary() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [subtypeName, setSubtypeName] = useState('');
   const [addingSubtype, setAddingSubtype] = useState(false);
+  const [showExerciseModal, setShowExerciseModal] = useState(false);
+  const [selectedSubtypeId, setSelectedSubtypeId] = useState<string | null>(null);
+  const [exerciseName, setExerciseName] = useState('');
+  const [exerciseDescription, setExerciseDescription] = useState('');
+  const [exerciseSets, setExerciseSets] = useState(3);
+  const [exerciseReps, setExerciseReps] = useState(12);
+  const [addingExercise, setAddingExercise] = useState(false);
 
   useEffect(() => {
     const fetchCategories = async () => {
@@ -865,6 +873,80 @@ function AdminLibrary() {
     }
   };
 
+  const openAddExercise = (categoryId: string, subtypeId: string) => {
+    setSelectedCategoryId(categoryId);
+    setSelectedSubtypeId(subtypeId);
+    setExerciseName('');
+    setExerciseDescription('');
+    setExerciseSets(3);
+    setExerciseReps(12);
+    setShowExerciseModal(true);
+  };
+
+  const handleAddExercise = async () => {
+    if (!selectedCategoryId || !selectedSubtypeId || !exerciseName.trim()) {
+      toast.error('Exercise name is required');
+      return;
+    }
+
+    setAddingExercise(true);
+    try {
+      const created = await adminService.createExercise(selectedCategoryId, selectedSubtypeId, {
+        name: exerciseName,
+        description: exerciseDescription || undefined,
+        default_sets: exerciseSets,
+        default_reps: exerciseReps,
+      });
+
+      setCategories(
+        categories.map(cat =>
+          cat.id !== selectedCategoryId
+            ? cat
+            : {
+                ...cat,
+                subtypes: (cat.subtypes || []).map(st =>
+                  st.id !== selectedSubtypeId
+                    ? st
+                    : { ...st, exercises: [...(st.exercises || []), created] }
+                ),
+              }
+        )
+      );
+
+      toast.success('Exercise added successfully');
+      setShowExerciseModal(false);
+      setSelectedSubtypeId(null);
+    } catch (error: any) {
+      console.error('Failed to add exercise:', error);
+      toast.error(error.response?.data?.detail || 'Failed to add exercise');
+    } finally {
+      setAddingExercise(false);
+    }
+  };
+
+  const handleDeleteExercise = async (categoryId: string, subtypeId: string, exerciseId: string) => {
+    try {
+      await adminService.deleteExercise(categoryId, subtypeId, exerciseId);
+      setCategories(
+        categories.map(cat =>
+          cat.id !== categoryId
+            ? cat
+            : {
+                ...cat,
+                subtypes: (cat.subtypes || []).map(st =>
+                  st.id !== subtypeId
+                    ? st
+                    : { ...st, exercises: (st.exercises || []).filter(ex => ex.id !== exerciseId) }
+                ),
+              }
+        )
+      );
+      toast.success('Exercise deleted');
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || 'Failed to delete exercise');
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -927,15 +1009,54 @@ function AdminLibrary() {
               {expanded === cat.id && (
                 <div className="px-4 pb-4 space-y-2">
                   {cat.subtypes?.map((subtype) => (
-                    <button
-                      key={subtype.id}
-                      className="w-full p-3 pl-12 text-left rounded-lg bg-muted/50 hover:bg-muted flex items-center justify-between"
-                    >
-                      <span className="text-sm text-foreground">{subtype.name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {subtype.exercises?.length || 0} exercises
-                      </span>
-                    </button>
+                    <div key={subtype.id} className="rounded-lg overflow-hidden">
+                      <button
+                        onClick={() => setExpandedSubtype(expandedSubtype === subtype.id ? null : subtype.id)}
+                        className="w-full p-3 pl-12 text-left rounded-lg bg-muted/50 hover:bg-muted flex items-center justify-between"
+                      >
+                        <span className="text-sm text-foreground">{subtype.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {subtype.exercises?.length || 0} exercises
+                        </span>
+                      </button>
+
+                      {expandedSubtype === subtype.id && (
+                        <div className="mt-2 ml-12 space-y-2">
+                          {(subtype.exercises || []).length > 0 ? (
+                            (subtype.exercises || []).map((ex) => (
+                              <div
+                                key={ex.id}
+                                className="p-3 rounded-lg bg-background border border-border flex items-center justify-between"
+                              >
+                                <div>
+                                  <p className="text-sm font-medium text-foreground">{ex.name}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {ex.default_sets} sets × {ex.default_reps} reps
+                                  </p>
+                                </div>
+                                <button
+                                  onClick={() => handleDeleteExercise(cat.id, subtype.id, ex.id)}
+                                  className="p-2 rounded-lg hover:bg-destructive/10 text-destructive"
+                                  title="Delete exercise"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            ))
+                          ) : (
+                            <p className="text-sm text-muted-foreground py-1">No exercises</p>
+                          )}
+
+                          <button
+                            onClick={() => openAddExercise(cat.id, subtype.id)}
+                            className="w-full p-3 text-left rounded-lg border-2 border-dashed border-border hover:border-secondary flex items-center gap-2 text-muted-foreground"
+                          >
+                            <Plus className="h-4 w-4" />
+                            <span className="text-sm">Add Exercise</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )) || (
                     <p className="text-center text-muted-foreground text-sm py-2">
                       No subtypes
@@ -1090,6 +1211,96 @@ function AdminLibrary() {
                   </>
                 ) : (
                   'Add Subtype'
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Exercise Modal */}
+      {showExerciseModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-end z-50">
+          <div className="bg-background w-full rounded-t-2xl p-6 space-y-4 animate-in slide-in-from-bottom">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-foreground">Add Exercise</h2>
+              <button
+                onClick={() => {
+                  setShowExerciseModal(false);
+                  setSelectedSubtypeId(null);
+                }}
+                className="p-2 rounded-lg hover:bg-muted"
+              >
+                <X className="h-5 w-5 text-muted-foreground" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Name</label>
+                <input
+                  value={exerciseName}
+                  onChange={(e) => setExerciseName(e.target.value)}
+                  className="w-full mt-1 h-12 px-4 rounded-xl border border-border bg-background"
+                  placeholder="e.g. Push Up"
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Description (optional)</label>
+                <input
+                  value={exerciseDescription}
+                  onChange={(e) => setExerciseDescription(e.target.value)}
+                  className="w-full mt-1 h-12 px-4 rounded-xl border border-border bg-background"
+                  placeholder="Short cue or note"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Sets</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={exerciseSets}
+                    onChange={(e) => setExerciseSets(Math.max(1, Number(e.target.value || 1)))}
+                    className="w-full mt-1 h-12 px-4 rounded-xl border border-border bg-background"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Reps</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={exerciseReps}
+                    onChange={(e) => setExerciseReps(Math.max(1, Number(e.target.value || 1)))}
+                    className="w-full mt-1 h-12 px-4 rounded-xl border border-border bg-background"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex gap-3 pt-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowExerciseModal(false);
+                  setSelectedSubtypeId(null);
+                }}
+                className="flex-1 h-12 rounded-xl"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleAddExercise}
+                disabled={addingExercise}
+                className="flex-1 h-12 rounded-xl bg-secondary text-secondary-foreground"
+              >
+                {addingExercise ? (
+                  <>
+                    <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                    Adding...
+                  </>
+                ) : (
+                  'Add Exercise'
                 )}
               </Button>
             </div>

@@ -38,12 +38,14 @@ class AssignedExerciseResponse(BaseModel):
     default_weight: Optional[float] = None
     completed_sets: List[CompletedSetResponse] = []
     is_completed: bool
+    status: str
     notes: Optional[str] = None
 
 
 class ExerciseUpdateRequest(BaseModel):
     is_completed: Optional[bool] = None
     notes: Optional[str] = None
+    status: Optional[str] = None
 
 
 # ==================== WORKOUT ASSIGNMENT SCHEMAS ====================
