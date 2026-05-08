@@ -235,6 +235,7 @@ function MemberWorkouts() {
   const [workouts, setWorkouts] = useState<MemberWorkout[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>('all');
+  const [completing, setCompleting] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchWorkouts = async () => {
@@ -250,6 +251,24 @@ function MemberWorkouts() {
     };
     fetchWorkouts();
   }, [filter]);
+
+  const handleQuickComplete = async (e: React.MouseEvent, workoutId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setCompleting(workoutId);
+    try {
+      await memberService.completeWorkout(workoutId, { member_feedback: 'Completed' });
+      toast.success('Workout completed! ✅');
+      // Refresh the list
+      const status = filter === 'all' ? undefined : filter;
+      const response = await memberService.getMyWorkouts(status);
+      setWorkouts(response.workouts || []);
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || 'Failed to complete workout');
+    } finally {
+      setCompleting(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -280,9 +299,25 @@ function MemberWorkouts() {
       <div className="space-y-3">
         {workouts.length > 0 ? (
           workouts.map((workout) => (
-            <Link key={workout.workout_id} to={`/member/workouts/${workout.workout_id}`}>
-              <WorkoutCard workout={workout} />
-            </Link>
+            <div key={workout.workout_id} className="flex items-center gap-2 group">
+              <Link to={`/member/workouts/${workout.workout_id}`} className="flex-1">
+                <WorkoutCard workout={workout} />
+              </Link>
+              {workout.status !== 'completed' && (
+                <button
+                  onClick={(e) => handleQuickComplete(e, workout.workout_id)}
+                  disabled={completing === workout.workout_id}
+                  className="flex-shrink-0 p-3 rounded-lg bg-success/20 hover:bg-success/30 transition-colors disabled:opacity-50 group-hover:opacity-100 opacity-0"
+                  title="Mark as completed"
+                >
+                  {completing === workout.workout_id ? (
+                    <Loader2 className="h-5 w-5 text-success animate-spin" />
+                  ) : (
+                    <Check className="h-5 w-5 text-success" />
+                  )}
+                </button>
+              )}
+            </div>
           ))
         ) : (
           <div className="bg-card rounded-2xl p-8 text-center">
@@ -825,7 +860,12 @@ function TodaysWorkout() {
     const fetchWorkout = async () => {
       try {
         const data = await memberService.getTodayWorkout();
-        setWorkout(data);
+        const workouts = (data as any)?.workouts || [];
+        const chosen =
+          workouts.find((w: any) => w.status !== 'completed') ||
+          workouts[0] ||
+          null;
+        setWorkout(chosen);
       } catch (error) {
         console.error('Failed to fetch today\'s workout:', error);
       } finally {
@@ -842,12 +882,29 @@ function TodaysWorkout() {
         actual_reps: reps,
         actual_weight: weight,
       });
+      // Mark as in progress on first activity (unless already completed)
+      const current = workout.exercises?.find((ex: any) => ex.exercise_id === exerciseId);
+      if (current && !current.is_completed && (current.status === 'not_started' || !current.status)) {
+        await memberService.updateExerciseStatus(workout.workout_id, exerciseId, { status: 'in_progress' });
+      }
       toast.success('Sets logged successfully');
       // Refresh workout
       const updated = await memberService.getWorkoutDetails(workout.workout_id);
       setWorkout(updated);
     } catch (error: any) {
       toast.error(error.response?.data?.detail || 'Failed to log sets');
+    }
+  };
+
+  const updateExerciseStatus = async (exerciseId: string, status: 'not_started' | 'in_progress' | 'completed') => {
+    if (!workout) return;
+    try {
+      await memberService.updateExerciseStatus(workout.workout_id, exerciseId, { status });
+      const updated = await memberService.getWorkoutDetails(workout.workout_id);
+      setWorkout(updated);
+      toast.success('Status updated');
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || 'Failed to update status');
     }
   };
 
@@ -927,23 +984,30 @@ function TodaysWorkout() {
             expanded={expandedExercise === exercise.exercise_id}
             onToggle={() => setExpandedExercise(expandedExercise === exercise.exercise_id ? null : exercise.exercise_id)}
             onLogSet={logSet}
+            onUpdateStatus={updateExerciseStatus}
           />
         ))}
       </div>
 
       {/* Complete Workout Button */}
       {workout.status !== 'completed' && (
-        <Button
-          onClick={() => {
-            const feedback = prompt('How was your workout? (Optional)');
-            if (feedback !== null) completeWorkout(feedback);
-          }}
-          disabled={completedCount < totalCount}
-          className="w-full h-12 rounded-xl bg-success text-white font-semibold"
-        >
-          <Check className="h-5 w-5 mr-2" />
-          Complete Workout
-        </Button>
+        <div className="space-y-3">
+          <Button
+            onClick={() => {
+              const feedback = prompt('How was your workout? (Optional)');
+              if (feedback !== null) completeWorkout(feedback);
+            }}
+            className="w-full h-12 rounded-xl bg-success text-white font-semibold hover:bg-success/90"
+          >
+            <Check className="h-5 w-5 mr-2" />
+            {completedCount === totalCount ? 'Complete Workout' : `Complete Workout (${completedCount}/${totalCount})`}
+          </Button>
+          {completedCount < totalCount && (
+            <p className="text-xs text-muted-foreground text-center">
+              💡 Tip: Log your exercises first for better tracking, or complete without logging
+            </p>
+          )}
+        </div>
       )}
 
       {workout.status === 'completed' && (
@@ -959,7 +1023,7 @@ function TodaysWorkout() {
   );
 }
 
-function ExerciseCard({ exercise, workoutId, expanded, onToggle, onLogSet }: any) {
+function ExerciseCard({ exercise, workoutId, expanded, onToggle, onLogSet, onUpdateStatus }: any) {
   const [sets, setSets] = useState<number[]>(Array(exercise.default_sets).fill(exercise.default_reps));
   const [weight, setWeight] = useState(0);
   const [logging, setLogging] = useState(false);
@@ -972,6 +1036,9 @@ function ExerciseCard({ exercise, workoutId, expanded, onToggle, onLogSet }: any
       setLogging(false);
     }
   };
+
+  const currentStatus: 'not_started' | 'in_progress' | 'completed' =
+    exercise.is_completed ? 'completed' : (exercise.status || 'not_started');
 
   return (
     <div className="bg-card rounded-xl shadow-sm overflow-hidden">
@@ -989,6 +1056,20 @@ function ExerciseCard({ exercise, workoutId, expanded, onToggle, onLogSet }: any
           {exercise.is_completed && (
             <CheckCircle className="h-6 w-6 text-success ml-3" />
           )}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between">
+          <span className="text-xs text-muted-foreground">Status</span>
+          <select
+            value={currentStatus}
+            onChange={(e) => onUpdateStatus?.(exercise.exercise_id, e.target.value)}
+            className="h-9 px-3 rounded-lg border border-border bg-background text-sm"
+            disabled={logging}
+          >
+            <option value="not_started">Not started</option>
+            <option value="in_progress">In progress</option>
+            <option value="completed">Completed</option>
+          </select>
         </div>
       </div>
 

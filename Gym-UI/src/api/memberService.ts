@@ -183,6 +183,9 @@ export const memberService = {
   logExerciseSet: (workoutId: string, exerciseId: string, setData: LogSetRequest): Promise<any> =>
     apiClient.post(`/member-workouts/${workoutId}/exercise/${exerciseId}/log-set`, setData),
 
+  updateExerciseStatus: (workoutId: string, exerciseId: string, data: Partial<{ is_completed?: boolean; status?: string; notes?: string }>): Promise<any> =>
+    apiClient.put(`/member-workouts/${workoutId}/exercise/${exerciseId}`, data),
+
   completeWorkout: (workoutId: string, feedback?: CompleteWorkoutRequest): Promise<any> =>
     apiClient.put(`/member-workouts/${workoutId}/complete`, feedback || {}),
 
@@ -201,7 +204,7 @@ export const memberService = {
   },
 
   selfAssignWorkout: (workoutData: SelfAssignRequest): Promise<any> =>
-    apiClient.post('/member-workouts/self-assign-workout', workoutData),
+    apiClient.post('/member-workouts/self-assign', workoutData),
 
   // ===== MEMBERSHIP API METHODS =====
 

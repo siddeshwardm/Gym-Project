@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import LoginPage from "@/pages/LoginPage";
 import SignupPage from "@/pages/SignupPage";
+import ForgotPasswordPage from "@/pages/ForgotPasswordPage";
 import MemberPanel from "@/pages/member/MemberPanel";
 import TrainerPanel from "@/pages/trainer/TrainerPanel";
 import AdminPanel from "@/pages/admin/AdminPanel";
@@ -58,6 +59,16 @@ function AppRoutes() {
             <Navigate to={`/${user?.role || 'member'}`} replace />
           ) : (
             <SignupPage />
+          )
+        } 
+      />
+      <Route 
+        path="/forgot-password" 
+        element={
+          isAuthenticated ? (
+            <Navigate to={`/${user?.role || 'member'}`} replace />
+          ) : (
+            <ForgotPasswordPage />
           )
         } 
       />

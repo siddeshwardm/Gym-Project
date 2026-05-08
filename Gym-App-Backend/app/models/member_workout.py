@@ -28,6 +28,7 @@ class AssignedExercise(BaseModel):
     default_weight: Optional[float] = None
     completed_sets: List[CompletedSet] = []
     is_completed: bool = False
+    status: str = "not_started"
     notes: Optional[str] = None
 
     class Config:

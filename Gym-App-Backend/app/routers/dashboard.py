@@ -107,51 +107,65 @@ async def get_my_trainer_dashboard(
     completed_workouts = 0
 
     for member_id in member_ids:
-        progress_logs = await db.exercise_progress.find({
-            "member_id": member_id
-        }).sort("timestamp", -1).limit(10).to_list(length=10)
+        # Workouts are tracked in member_workouts; exercise_progress is optional and not used for dashboard summaries
+        member_workouts = await db.member_workouts.find({"member_id": member_id}).sort("target_date", -1).to_list(length=None)
 
-        completed = await db.exercise_progress.count_documents({
-            "member_id": member_id,
-            "status": "completed"
-        })
-
-        pending = await db.exercise_progress.count_documents({
-            "member_id": member_id,
-            "status": "pending"
-        })
-
-        total_workouts = await db.exercise_progress.count_documents({
-            "member_id": member_id
-        })
+        total_workouts = len(member_workouts)
+        completed = len([w for w in member_workouts if w.get("status") == "completed"])
+        pending = len([w for w in member_workouts if w.get("status") in ["assigned", "in_progress"]])
 
         total_assigned_workouts += total_workouts
         completed_workouts += completed
         pending_workouts += pending
 
         member = await db.users.find_one({"_id": member_id})
+
+        # Exercise-level summary from member_workouts.exercises[].status
+        exercises_completed = 0
+        exercises_in_progress = 0
+        exercises_not_started = 0
+        for w in member_workouts:
+            for ex in w.get("exercises", []):
+                st = ex.get("status", "not_started")
+                if ex.get("is_completed", False) or st == "completed":
+                    exercises_completed += 1
+                elif st == "in_progress":
+                    exercises_in_progress += 1
+                else:
+                    exercises_not_started += 1
+
+        recent_workouts = member_workouts[:10]
         member_progress.append({
             "member_id": str(member_id),
             "member_name": member.get("name", "Unknown") if member else "Unknown",
             "completed_workouts": completed,
             "recent_progress": [
                 {
-                    "workout_id": str(log["workout_id"]),
-                    "status": log["status"],
-                    "timestamp": log["timestamp"]
+                    "workout_id": str(w["_id"]),
+                    "status": w.get("status", "assigned"),
+                    "target_date": w.get("target_date"),
+                    "updated_at": w.get("completion_date") or w.get("assigned_date") or w.get("target_date")
                 }
-                for log in progress_logs
-            ]
+                for w in recent_workouts
+            ],
+            "exercise_summary": {
+                "completed": exercises_completed,
+                "in_progress": exercises_in_progress,
+                "not_started": exercises_not_started
+            }
         })
 
     today = datetime.utcnow().date()
     today_start = datetime.combine(today, datetime.min.time())
     today_end = datetime.combine(today, datetime.max.time())
 
-    today_scheduled_workouts = await db.exercise_progress.count_documents({
-        "timestamp": {"$gte": today_start, "$lte": today_end},
-        "status": {"$in": ["pending", "in-progress"]}
-    })
+    today_scheduled_workouts = 0
+    if member_ids:
+        today_scheduled_workouts = await db.member_workouts.count_documents({
+            "member_id": {"$in": member_ids},
+            "target_date": {"$gte": today_start, "$lte": today_end},
+            "status": {"$in": ["assigned", "in_progress"]}
+        })
 
     completion_rate = 0.0
     if total_assigned_workouts > 0:
@@ -245,6 +259,21 @@ async def get_trainer_dashboard(
         pending_workouts += pending
 
         member = await db.users.find_one({"_id": member_id})
+        # Derive exercise-level summary from member_workouts
+        workouts = await db.member_workouts.find({"member_id": member_id}).to_list(length=None)
+        exercises_completed = 0
+        exercises_in_progress = 0
+        exercises_not_started = 0
+        for w in workouts:
+            for ex in w.get("exercises", []):
+                st = ex.get("status", "not_started")
+                if ex.get("is_completed", False) or st == "completed":
+                    exercises_completed += 1
+                elif st == "in_progress":
+                    exercises_in_progress += 1
+                else:
+                    exercises_not_started += 1
+
         member_progress.append({
             "member_id": str(member_id),
             "member_name": member.get("name", "Unknown") if member else "Unknown",
@@ -256,7 +285,12 @@ async def get_trainer_dashboard(
                     "timestamp": log["timestamp"]
                 }
                 for log in progress_logs
-            ]
+            ],
+            "exercise_summary": {
+                "completed": exercises_completed,
+                "in_progress": exercises_in_progress,
+                "not_started": exercises_not_started
+            }
         })
 
     today = datetime.utcnow().date()
@@ -273,7 +307,7 @@ async def get_trainer_dashboard(
         completion_rate = (completed_workouts / total_assigned_workouts) * 100
 
     return TrainerDashboardResponse(
-        trainer_name=trainer["name"],
+        trainer_name=current_user.name,
         total_assigned_members=len(assigned_members),
         total_assigned_workouts=total_assigned_workouts,
         pending_workouts=pending_workouts,
