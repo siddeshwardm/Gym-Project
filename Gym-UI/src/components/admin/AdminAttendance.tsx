@@ -18,7 +18,7 @@ import {
   QrCode,
 } from 'lucide-react';
 import type { User } from '@/types/gym';
-import { format, parseISO } from 'date-fns';
+import { format, parseISO } from '@/lib/date';
 
 interface AttendanceRecord {
   id: string;

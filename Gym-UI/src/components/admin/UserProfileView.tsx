@@ -22,7 +22,7 @@ import {
   Shield,
 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { format } from 'date-fns';
+import { format } from '@/lib/date';
 
 interface UserProfileViewProps {
   userId: string;
