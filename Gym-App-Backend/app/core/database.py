@@ -28,6 +28,17 @@ def _resolve_database_name() -> str:
 def _build_client() -> AsyncIOMotorClient:
     mongodb_url = settings.mongodb_url
 
+    # Helpful guardrail: a placeholder Atlas/SRV URL in `.env` will crash every
+    # DB-backed endpoint (e.g. `/auth/login`) with a confusing PyMongo error.
+    if mongodb_url.startswith("mongodb+srv://"):
+        lower = mongodb_url.lower()
+        if "your_cluster_host" in lower or "your_user" in lower or "your_password" in lower:
+            raise ValueError(
+                "Invalid MONGODB_URL: it still contains placeholder values. "
+                "Update `Gym-App-Backend/.env` with a real MongoDB Atlas URL or use "
+                "`mongodb://localhost:27017` for local development."
+            )
+
     kwargs: dict = {
         # Keep these modest so local dev doesn't hang forever if DB is down.
         "serverSelectionTimeoutMS": 5000,

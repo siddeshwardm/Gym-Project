@@ -95,6 +95,23 @@ async def purchase_membership(
             detail=str(e)
         )
 
+    # Prevent frequent plan changes: if an active membership is still valid, block repurchase.
+    existing = await db.users.find_one({"_id": ObjectId(str(current_user.id))}, {"membership_plan": 1})
+    existing_plan = (existing or {}).get("membership_plan") or None
+    if existing_plan:
+        is_active = bool(existing_plan.get("is_active", False))
+        valid_till = existing_plan.get("valid_till")
+        now = datetime.utcnow()
+        if is_active and isinstance(valid_till, datetime) and valid_till >= now:
+            remaining_days = max((valid_till - now).days, 0)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"Membership already active until {valid_till.date().isoformat()} "
+                    f"({remaining_days} day(s) remaining). You can renew or change the plan after it expires."
+                ),
+            )
+
     # Create membership plan
     membership_plan = {
         "tier": plan_data.tier,
@@ -114,13 +131,14 @@ async def purchase_membership(
 
     # Record a payment + subscription (simple internal bookkeeping).
     now = datetime.utcnow()
+    valid_till = pricing["valid_until"]
     subscription = {
         "member_id": ObjectId(str(current_user.id)),
         "plan_id": plan_data.tier,
         "plan_name": f"{plan_data.tier}-{plan_data.duration}",
         "status": "active",
         "start_date": now,
-        "renewal_date": now,
+        "renewal_date": valid_till,
         "auto_renew": True,
         "created_at": now,
     }
@@ -244,6 +262,9 @@ async def get_member_membership(
     current_user: User = Depends(get_current_user),
     db=Depends(get_database)
 ):
+    if member_id == "me":
+        member_id = str(current_user.id)
+
     if current_user.role == "member" and str(current_user.id) != member_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

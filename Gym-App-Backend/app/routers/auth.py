@@ -40,6 +40,15 @@ def _to_user_response(user: User) -> UserResponse:
         email_verified=getattr(user, "email_verified", False),
         membership_plan=user.membership_plan.dict() if user.membership_plan else None,
         assigned_trainer=str(user.assigned_trainer) if user.assigned_trainer else None,
+        medical_profile=(
+            user.medical_profile.model_dump() if getattr(user, "medical_profile", None) else None
+        ),
+        physical_stats=(
+            user.physical_stats.model_dump() if getattr(user, "physical_stats", None) else None
+        ),
+        emergency_contact=(
+            user.emergency_contact.model_dump() if getattr(user, "emergency_contact", None) else None
+        ),
         is_active=user.is_active,
         created_at=user.created_at,
         deleted_at=getattr(user, "deleted_at", None),
@@ -226,6 +235,15 @@ async def update_profile(
     if payload.profile_picture_url is not None:
         updates["profile_picture_url"] = payload.profile_picture_url.strip() or None
 
+    if payload.medical_profile is not None:
+        updates["medical_profile"] = payload.medical_profile.model_dump()
+
+    if payload.physical_stats is not None:
+        updates["physical_stats"] = payload.physical_stats.model_dump()
+
+    if payload.emergency_contact is not None:
+        updates["emergency_contact"] = payload.emergency_contact.model_dump()
+
     if not updates:
         return _to_user_response(current_user)
 
@@ -275,6 +293,15 @@ async def update_trainer_profile(
 
     if payload.profile_picture_url is not None:
         updates["profile_picture_url"] = payload.profile_picture_url.strip() or None
+
+    if payload.medical_profile is not None:
+        updates["medical_profile"] = payload.medical_profile.model_dump()
+
+    if payload.physical_stats is not None:
+        updates["physical_stats"] = payload.physical_stats.model_dump()
+
+    if payload.emergency_contact is not None:
+        updates["emergency_contact"] = payload.emergency_contact.model_dump()
 
     if not updates:
         return _to_user_response(current_user)

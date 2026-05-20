@@ -29,7 +29,7 @@ services:
       - "8000:8000"
     environment:
       - MONGODB_URL=mongodb://mongodb:27017
-      - DATABASE_NAME=gym_db
+      - DATABASE_NAME=gym_management
       - JWT_SECRET_KEY=your-secret-key-change-in-production
       - JWT_ALGORITHM=HS256
       - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
@@ -48,7 +48,7 @@ services:
     ports:
       - "27017:27017"
     environment:
-      - MONGO_INITDB_DATABASE=gym_db
+      - MONGO_INITDB_DATABASE=gym_management
     networks:
       - gym-network
     volumes:

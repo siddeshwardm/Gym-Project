@@ -40,13 +40,26 @@ async def get_admin_dashboard(
     })
 
     membership_stats = {}
-    for membership_type in ["monthly", "quarterly", "half-yearly", "yearly"]:
-        count = await db.users.count_documents({
-            "role": "member",
-            "membership_plan.type": membership_type,
-            "membership_plan.is_active": True
-        })
-        membership_stats[membership_type] = count
+    now = datetime.utcnow()
+    for duration in ["monthly", "yearly"]:
+        membership_stats[duration] = await db.users.count_documents(
+            {
+                "role": "member",
+                "membership_plan.duration": duration,
+                "membership_plan.is_active": True,
+                "membership_plan.valid_till": {"$gte": now},
+            }
+        )
+
+    for tier in ["standard", "premium", "elite"]:
+        membership_stats[tier] = await db.users.count_documents(
+            {
+                "role": "member",
+                "membership_plan.tier": tier,
+                "membership_plan.is_active": True,
+                "membership_plan.valid_till": {"$gte": now},
+            }
+        )
 
     recent_activities = []
     recent_attendance = await db.attendance.find().sort("timestamp", -1).limit(5).to_list(length=5)
@@ -57,6 +70,41 @@ async def get_admin_dashboard(
             "member_name": member.get("name", "Unknown") if member else "Unknown",
             "timestamp": attendance["timestamp"]
         })
+
+    recent_payments = await db.payments.find().sort("created_at", -1).limit(5).to_list(length=5)
+    for payment in recent_payments:
+        member = None
+        member_id = payment.get("member_id")
+        if member_id:
+            member = await db.users.find_one({"_id": member_id})
+        recent_activities.append(
+            {
+                "type": "payment",
+                "member_name": member.get("name", "Unknown") if member else "Unknown",
+                "amount": float(payment.get("amount", 0) or 0),
+                "status": payment.get("status", ""),
+                "timestamp": payment.get("created_at") or payment.get("paid_at"),
+            }
+        )
+
+    recent_signups = (
+        await db.users.find({"role": "member"}).sort("created_at", -1).limit(5).to_list(length=5)
+    )
+    for member in recent_signups:
+        recent_activities.append(
+            {
+                "type": "signup",
+                "member_name": member.get("name", "Unknown"),
+                "timestamp": member.get("created_at"),
+            }
+        )
+
+    # Sort combined activities by timestamp desc and keep a small payload.
+    def _ts(item):
+        ts = item.get("timestamp")
+        return ts if isinstance(ts, datetime) else datetime.min
+
+    recent_activities = sorted(recent_activities, key=_ts, reverse=True)[:10]
 
     return AdminDashboardResponse(
         total_members=total_members,

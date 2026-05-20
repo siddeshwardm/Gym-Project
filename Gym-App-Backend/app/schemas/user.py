@@ -3,6 +3,27 @@ from pydantic import BaseModel, EmailStr, field_validator
 from datetime import datetime
 
 
+class MedicalProfile(BaseModel):
+    medical_conditions: list[str] = []
+    current_medications: str = ""
+    allergies: str = ""
+    injuries: list[str] = []
+
+
+class PhysicalStats(BaseModel):
+    height: float = 0
+    weight: float = 0
+    blood_group: str = ""
+    date_of_birth: str = ""
+    gender: str = ""
+
+
+class EmergencyContact(BaseModel):
+    full_name: str = ""
+    phone_number: str = ""
+    relationship: str = ""
+
+
 class UserCreate(BaseModel):
     role: str
     name: str
@@ -46,6 +67,9 @@ class UserResponse(BaseModel):
     email_verified: bool = False
     membership_plan: Optional[dict] = None
     assigned_trainer: Optional[str] = None
+    medical_profile: Optional[MedicalProfile] = None
+    physical_stats: Optional[PhysicalStats] = None
+    emergency_contact: Optional[EmergencyContact] = None
     is_active: bool
     created_at: datetime
     deleted_at: Optional[datetime] = None
@@ -77,6 +101,9 @@ class ProfileUpdateRequest(BaseModel):
     name: Optional[str] = None
     phone_number: Optional[str] = None
     profile_picture_url: Optional[str] = None
+    medical_profile: Optional[MedicalProfile] = None
+    physical_stats: Optional[PhysicalStats] = None
+    emergency_contact: Optional[EmergencyContact] = None
 
     @field_validator('phone_number')
     @classmethod

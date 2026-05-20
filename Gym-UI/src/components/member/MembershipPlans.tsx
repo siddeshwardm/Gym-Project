@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { memberService } from '@/api/memberService';
 import {
   Check,
   Home,
@@ -89,8 +90,6 @@ const PLAN_TYPES: PlanType[] = [
 
 const PLAN_DURATIONS: PlanDuration[] = [
   { id: 'monthly', name: 'Monthly', months: 1, label: '1 Month' },
-  { id: 'quarterly', name: 'Quarterly', months: 3, label: '3 Months' },
-  { id: 'half_yearly', name: 'Half-Yearly', months: 6, label: '6 Months' },
   { id: 'yearly', name: 'Yearly', months: 12, label: '12 Months' },
 ];
 
@@ -104,8 +103,6 @@ const BASE_PRICES: Record<string, number> = {
 // Discount multipliers for longer durations (as percentage of base * months)
 const DURATION_DISCOUNTS: Record<string, number> = {
   monthly: 100, // No discount
-  quarterly: 92, // 8% discount
-  half_yearly: 82, // 18% discount
   yearly: 70, // 30% discount
 };
 
@@ -113,6 +110,80 @@ export function MembershipPlans() {
   const [selectedPlanType, setSelectedPlanType] = useState<string>('home');
   const [selectedDuration, setSelectedDuration] = useState<string>('monthly');
   const [purchasing, setPurchasing] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [currentMembership, setCurrentMembership] = useState<any>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        setLoadError(null);
+        const [membership, profile] = await Promise.all([
+          memberService.getMembership().catch(() => null),
+          memberService.getProfile().catch(() => null),
+        ]);
+
+        const planFromMembership = membership?.membership_plan ?? null;
+        const planFromProfile = profile?.membership_plan ?? null;
+
+        const pickActivePlan = (plan: any) => {
+          if (!plan) return null;
+          if (plan?.is_active === false) return null;
+          if (!plan?.valid_till) return plan;
+          const dt = new Date(plan.valid_till);
+          if (!Number.isFinite(dt.getTime())) return plan;
+          return dt.getTime() >= Date.now() ? plan : null;
+        };
+
+        const pickedPlan =
+          pickActivePlan(planFromMembership) ?? pickActivePlan(planFromProfile) ?? null;
+
+        if (pickedPlan) {
+          setCurrentMembership({
+            member_id: membership?.member_id ?? profile?.id ?? 'me',
+            membership_plan: pickedPlan,
+            status: 'Active',
+            is_active: true,
+          });
+        } else {
+          // Keep the membership endpoint payload if present; else fall back to profile
+          setCurrentMembership(membership ?? profile ?? null);
+        }
+      } catch (e: any) {
+        console.error('Failed to load membership:', e);
+        setCurrentMembership(null);
+        const message =
+          e?.response?.data?.detail ||
+          e?.message ||
+          'Failed to load membership';
+        setLoadError(String(message));
+        toast.error(String(message));
+      } finally {
+        setLoading(false);
+      }
+    };
+    load();
+  }, []);
+
+  const activeMembership = useMemo(() => {
+    const plan = currentMembership?.membership_plan ?? currentMembership?.current_membership ?? null;
+    if (!plan) return null;
+
+    // Be permissive with backend shapes: determine activeness from plan fields first,
+    // then fall back to top-level flags/status.
+    const validTill = plan?.valid_till ? new Date(plan.valid_till) : null;
+    const hasValidTill = !!validTill && Number.isFinite(validTill.getTime());
+    const isExpired = hasValidTill ? validTill!.getTime() < Date.now() : false;
+
+    const planIsActive = plan?.is_active !== false;
+    const topLevelIsActive =
+      typeof currentMembership?.is_active === 'boolean' ? currentMembership.is_active : true;
+    const statusText = String(currentMembership?.status ?? '').toLowerCase();
+    const statusSaysExpired = statusText.includes('expired');
+
+    if (!planIsActive || !topLevelIsActive || statusSaysExpired || isExpired) return null;
+    return plan;
+  }, [currentMembership]);
 
   const calculatePrice = (planId: string, durationId: string) => {
     const basePrice = BASE_PRICES[planId];
@@ -136,15 +207,24 @@ export function MembershipPlans() {
   const handlePurchase = async (planId: string, durationId: string) => {
     try {
       setPurchasing(`${planId}-${durationId}`);
-      const pricing = calculatePrice(planId, durationId);
-      
-      toast.success(`${planId.charAt(0).toUpperCase() + planId.slice(1)} - ${durationId} plan purchased!`);
-      
-      // Simulate purchase
-      setTimeout(() => {
-        toast.info('Membership activated! Check your email for details.');
-        window.location.reload();
-      }, 2000);
+
+      if (activeMembership) {
+        toast.error('You already have an active membership. You can change/renew after it expires.');
+        return;
+      }
+
+      // Map UI plans to backend tiers
+      const tier =
+        planId === 'home' ? 'elite' : planId === 'yoga' ? 'premium' : 'standard';
+
+      await memberService.purchaseMembership({
+        tier: tier as any,
+        duration: durationId as any,
+      });
+
+      toast.success('Membership purchased successfully');
+      const membership = await memberService.getMembership().catch(() => null);
+      setCurrentMembership(membership);
     } catch (error) {
       console.error('Purchase failed:', error);
       toast.error('Failed to purchase plan');
@@ -155,6 +235,139 @@ export function MembershipPlans() {
 
   const currentPlanType = PLAN_TYPES.find(p => p.id === selectedPlanType);
   const currentPrice = calculatePrice(selectedPlanType, selectedDuration);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white py-8 px-4">
+        <div className="max-w-7xl mx-auto flex items-center justify-center py-24">
+          <Loader2 className="h-8 w-8 animate-spin text-white" />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-white py-8 px-4">
+        <div className="max-w-7xl mx-auto mb-12">
+          <p className="text-slate-400 text-sm tracking-widest uppercase mb-2">MEMBERSHIP</p>
+          <h1 className="text-5xl font-bold text-white mb-4">Membership</h1>
+          <p className="text-slate-300 text-lg max-w-2xl">
+            We couldn&apos;t load your membership right now.
+          </p>
+        </div>
+        <div className="max-w-7xl mx-auto border border-rose-500/30 bg-rose-500/10 rounded-2xl p-6">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-rose-200 mt-0.5" />
+            <div>
+              <div className="font-semibold">Error</div>
+              <div className="text-sm text-rose-100/80 mt-1">{loadError}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeMembership) {
+    const validTillDate = activeMembership.valid_till ? new Date(activeMembership.valid_till) : null;
+    const purchasedAtDate = activeMembership.purchased_at ? new Date(activeMembership.purchased_at) : null;
+    const daysRemaining =
+      validTillDate && Number.isFinite(validTillDate.getTime())
+        ? Math.max(Math.ceil((validTillDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)), 0)
+        : null;
+
+    const featureItems: string[] = (() => {
+      const features = activeMembership.features;
+      if (!features) return [];
+      if (Array.isArray(features)) return features.filter((v) => typeof v === 'string') as string[];
+      if (typeof features === 'object') {
+        const description = (features as any).description;
+        const picked = Object.entries(features as any)
+          .filter(([k, v]) => k !== 'description' && (v === true || (typeof v === 'string' && v.trim())))
+          .map(([k, v]) => (v === true ? k.replace(/_/g, ' ') : `${k.replace(/_/g, ' ')}: ${String(v)}`));
+        return (description ? [String(description), ...picked] : picked).slice(0, 10);
+      }
+      return [];
+    })();
+
+    return (
+      <div className="min-h-screen bg-slate-950 text-white py-8 px-4">
+        <div className="max-w-7xl mx-auto mb-12">
+          <p className="text-slate-400 text-sm tracking-widest uppercase mb-2">MEMBERSHIP</p>
+          <h1 className="text-5xl font-bold text-white mb-4">Your Current Plan</h1>
+          <p className="text-slate-300 text-lg max-w-2xl">
+            Your purchased membership stays active until it expires.
+          </p>
+        </div>
+
+        <div className="max-w-7xl mx-auto border border-emerald-500/30 bg-emerald-500/10 rounded-2xl p-6">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div>
+              <div className="text-sm text-emerald-100/80">Active membership</div>
+              <div className="text-2xl font-bold capitalize mt-1">
+                {activeMembership.tier} ({activeMembership.duration})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                <div className="bg-black/20 rounded-lg p-3 border border-emerald-500/20">
+                  <div className="text-xs text-emerald-100/70">Valid till</div>
+                  <div className="font-semibold text-emerald-50">
+                    {validTillDate && Number.isFinite(validTillDate.getTime())
+                      ? validTillDate.toLocaleDateString()
+                      : '—'}
+                  </div>
+                </div>
+                <div className="bg-black/20 rounded-lg p-3 border border-emerald-500/20">
+                  <div className="text-xs text-emerald-100/70">Days remaining</div>
+                  <div className="font-semibold text-emerald-50">
+                    {typeof daysRemaining === 'number' ? daysRemaining : '—'}
+                  </div>
+                </div>
+                <div className="bg-black/20 rounded-lg p-3 border border-emerald-500/20">
+                  <div className="text-xs text-emerald-100/70">Purchased at</div>
+                  <div className="font-semibold text-emerald-50">
+                    {purchasedAtDate && Number.isFinite(purchasedAtDate.getTime())
+                      ? purchasedAtDate.toLocaleString()
+                      : '—'}
+                  </div>
+                </div>
+                <div className="bg-black/20 rounded-lg p-3 border border-emerald-500/20">
+                  <div className="text-xs text-emerald-100/70">Amount</div>
+                  <div className="font-semibold text-emerald-50">
+                    {typeof activeMembership.amount === 'number' ? `₹${activeMembership.amount}` : '—'}
+                  </div>
+                </div>
+              </div>
+
+              {featureItems.length > 0 ? (
+                <div className="mt-5">
+                  <div className="text-xs text-emerald-100/70 mb-2">Plan features</div>
+                  <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {featureItems.map((f) => (
+                      <li key={f} className="text-sm text-emerald-50/90 flex items-start gap-2">
+                        <Check className="w-4 h-4 text-emerald-200 mt-0.5 flex-shrink-0" />
+                        <span className="capitalize">{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {typeof activeMembership.amount === 'number' ? (
+                null
+              ) : null}
+              <div className="text-xs text-emerald-100/60 mt-3">
+                Plan purchase is disabled until expiry to prevent multiple purchases.
+              </div>
+            </div>
+
+            <Button disabled className="h-12 bg-slate-900 text-emerald-200 font-bold">
+              Membership Active
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-950 text-white py-8 px-4">
@@ -318,7 +531,11 @@ export function MembershipPlans() {
 
           <Button
             onClick={() => handlePurchase(selectedPlanType, selectedDuration)}
-            disabled={purchasing === `${selectedPlanType}-${selectedDuration}`}
+            disabled={
+              loading ||
+              !!activeMembership ||
+              purchasing === `${selectedPlanType}-${selectedDuration}`
+            }
             className="w-full h-12 bg-slate-950 text-yellow-400 font-bold hover:bg-slate-900 transition-colors"
           >
             {purchasing === `${selectedPlanType}-${selectedDuration}` ? (
@@ -327,7 +544,7 @@ export function MembershipPlans() {
                 Processing...
               </>
             ) : (
-              'Confirm & Continue to Payment'
+              activeMembership ? 'Membership Active' : 'Confirm & Continue to Payment'
             )}
           </Button>
         </div>

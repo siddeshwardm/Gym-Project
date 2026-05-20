@@ -31,6 +31,27 @@ class MembershipPlan(BaseModel):
     purchased_at: Optional[datetime] = None
 
 
+class MedicalProfile(BaseModel):
+    medical_conditions: list[str] = []
+    current_medications: str = ""
+    allergies: str = ""
+    injuries: list[str] = []
+
+
+class PhysicalStats(BaseModel):
+    height: float = 0
+    weight: float = 0
+    blood_group: str = ""
+    date_of_birth: str = ""
+    gender: str = ""
+
+
+class EmergencyContact(BaseModel):
+    full_name: str = ""
+    phone_number: str = ""
+    relationship: str = ""
+
+
 class User(BaseModel):
     id: PyObjectId = Field(default_factory=PyObjectId, alias="_id")
     role: str  # admin, trainer, member
@@ -47,6 +68,9 @@ class User(BaseModel):
     password_reset_expires_at: Optional[datetime] = None
     membership_plan: Optional[MembershipPlan] = None
     assigned_trainer: Optional[PyObjectId] = None
+    medical_profile: Optional[MedicalProfile] = None
+    physical_stats: Optional[PhysicalStats] = None
+    emergency_contact: Optional[EmergencyContact] = None
     is_active: bool = True
     created_at: datetime = Field(default_factory=datetime.utcnow)
     deleted_at: Optional[datetime] = None

@@ -75,6 +75,9 @@ export interface MemberMembershipResponse {
   is_active: boolean;
 }
 
+// Same payload shape as `GET /membership/member/{member_id}` but used for the logged-in member.
+export type MyMembershipResponse = MemberMembershipResponse;
+
 export interface NotifyExpiringMembershipsResponse {
   message: string;
 }
@@ -195,7 +198,7 @@ export const memberService = {
   getAttendance: (limit = 30): Promise<AttendanceResponse> =>
     apiClient.get('/attendance/my-attendance', { params: { limit } }),
 
-  getMembership: (): Promise<{ current_membership: MembershipPlan; days_remaining: number }> =>
+  getMembership: (): Promise<MyMembershipResponse> =>
     apiClient.get('/membership/member/me'),
 
   getWorkoutLibrary: async (): Promise<Category[]> => {
