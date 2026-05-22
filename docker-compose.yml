@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  # Frontend Service
+  frontend:
+    build:
+      context: ./Gym-UI
+      dockerfile: Dockerfile
+    container_name: gym-frontend
+    ports:
+      - "3000:5173"
+    environment:
+      - VITE_API_BASE_URL=http://backend:8000
+    depends_on:
+      - backend
+    networks:
+      - gym-network
+    volumes:
+      - ./Gym-UI/src:/app/src
+    command: npm run dev
+
+  # Backend Service
+  backend:
+    build:
+      context: ./Gym-App-Backend
+      dockerfile: Dockerfile
+    container_name: gym-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - MONGODB_URL=mongodb://mongodb:27017
+      - DATABASE_NAME=gym_db
+      - JWT_SECRET_KEY=your-secret-key-change-in-production
+      - JWT_ALGORITHM=HS256
+      - CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+    depends_on:
+      - mongodb
+    networks:
+      - gym-network
+    volumes:
+      - ./Gym-App-Backend/app:/app/app
+    command: python run_server.py --reload
+
+  # MongoDB Service (optional - use MongoDB Atlas for production)
+  mongodb:
+    image: mongo:latest
+    container_name: gym-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=gym_db
+    networks:
+      - gym-network
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  gym-network:
+    driver: bridge
+
+volumes:
+  mongo-data:

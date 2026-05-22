@@ -1,0 +1,51 @@
+✅ ADMIN: admin@gym.com
+   Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OGUzZjc3NDQxNDZiM2E2MGU5ZTE2ZjUiLCJleHAiOjE3Njg4OTk5NTd9.gHbz8WPDqqDK3CkB6V5P4lIDvYJ16hpLuux3EQ69z-g
+   Role: admin
+   Name: Admin User
+------------------------------------------------------------
+✅ TRAINER: trainer1@gym.com
+   Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OGUzZjc3NTQxNDZiM2E2MGU5ZTE2ZjYiLCJleHAiOjE3Njg4OTk5NTh9.tvx7iNpTiPF_U0cdC2vzjSaluTrEmUN-Ww1Zrw4qLc4
+   Role: trainer
+   Name: Trainer One
+------------------------------------------------------------
+✅ TRAINER: trainer2@gym.com
+   Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OGU3MTVkZmZiMmVkOTk2NTJkMjdjNDUiLCJleHAiOjE3Njg4OTk5NTh9.c_84J-ipPib3bpnxr2ZjpDZnttCv6jTPgWlnWJP2m9A
+   Role: trainer
+   Name: Sarah Johnson
+------------------------------------------------------------
+✅ MEMBER: member1@gym.com
+   Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OGUzZjc3NTQxNDZiM2E2MGU5ZTE2ZjciLCJleHAiOjE3Njg4OTk5NTh9.-c3bbAwi501QyxhmBJJLR7r5xUo5MSxw6SWdfMNHtbA
+   Role: member
+   Name: Member One
+------------------------------------------------------------
+✅ MEMBER: member2@gym.com
+   Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OGU3MTVkZmZiMmVkOTk2NTJkMjdjNDYiLCJleHAiOjE3Njg4OTk5NTl9.Ml5ofXBLhErI_5xsKa03TGpg23Zk8Y93P8pjpbnv5kI
+   Role: member
+   Name: Emily Davis
+------------------------------------------------------------
+✅ MEMBER: member3@gym.com
+   Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OGU3MTVlMGZiMmVkOTk2NTJkMjdjNDciLCJleHAiOjE3Njg4OTk5NTl9.98pd5BFFyWf9cBuPEBfhysldljxIPLe1q7_H8xLvmpM
+   Role: member
+   Name: Alex Martinez
+------------------------------------------------------------
+✅ MEMBER: member4@gym.com
+   Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OGU3MTVlMGZiMmVkOTk2NTJkMjdjNDgiLCJleHAiOjE3Njg4OTk5NTl9.UCcGXleoi1jEED6GaD5uMmbCR10WjPEqw39HYBpwHJU
+   Role: member
+   Name: Jessica Brown
+------------------------------------------------------------
+✅ MEMBER: member5@gym.com
+   Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OGU3MTVlMGZiMmVkOTk2NTJkMjdjNDkiLCJleHAiOjE3Njg4OTk5NjB9.XHryEm6VRwoal3VY2maWG3aHQdjA_dDqz6LM3_FIMB8
+   Role: member
+   Name: David Lee
+------------------------------------------------------------
+✅ MEMBER: member6@gym.com
+   Token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2OGU3MTVlMWZiMmVkOTk2NTJkMjdjNGEiLCJleHAiOjE3Njg4OTk5NjB9.1fYSGclGPS23YKnQ1JXL6FvLGingE-zLsLVno8LylTQ
+   Role: member
+   Name: Sophia Taylor
+------------------------------------------------------------
+
+📋 How to use in Swagger:
+1. Click the 'Authorize' button (🔒) in Swagger UI
+2. In the 'HTTPBearer' field, paste the token (without 'Bearer' prefix)
+3. Click 'Authorize'
+4. Now you can test protected endpoints!

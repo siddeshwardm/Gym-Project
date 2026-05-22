@@ -1,0 +1,1432 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Gym Management System API",
+    "description": "A comprehensive gym management backend system with role-based access control, dynamic membership pricing, and complete workout management capabilities.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Gym Management System",
+      "url": "https://dlaptop.campofall.com"
+    },
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://dlaptop.campofall.com",
+      "description": "Production server"
+    },
+    {
+      "url": "http://localhost:8000",
+      "description": "Local development server"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT token authentication. Include 'Bearer ' prefix."
+      }
+    },
+    "schemas": {
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "User unique identifier"},
+          "role": {"type": "string", "enum": ["admin", "trainer", "member"], "description": "User role"},
+          "name": {"type": "string", "description": "User full name"},
+          "email": {"type": "string", "format": "email", "description": "User email address"},
+          "membership_plan": {"$ref": "#/components/schemas/MembershipPlan"},
+          "assigned_trainer": {"type": "string", "nullable": true, "description": "Trainer ID for members"},
+          "is_active": {"type": "boolean", "description": "Account status"},
+          "created_at": {"type": "string", "format": "date-time", "description": "Account creation timestamp"}
+        }
+      },
+      "MembershipPlan": {
+        "type": "object",
+        "properties": {
+          "tier": {"type": "string", "enum": ["standard", "premium", "elite"], "description": "Membership tier"},
+          "duration": {"type": "string", "enum": ["monthly", "yearly"], "description": "Subscription duration"},
+          "amount": {"type": "number", "format": "float", "description": "Plan cost"},
+          "valid_till": {"type": "string", "format": "date-time", "description": "Membership expiry date"},
+          "is_active": {"type": "boolean", "description": "Plan status"},
+          "features": {"type": "object", "description": "Plan features and benefits"},
+          "purchased_at": {"type": "string", "format": "date-time", "description": "Purchase timestamp"}
+        }
+      },
+      "Workout": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "Workout unique identifier"},
+          "name": {"type": "string", "description": "Exercise name"},
+          "sets": {"type": "integer", "minimum": 1, "description": "Number of sets"},
+          "reps": {"type": "integer", "minimum": 1, "description": "Repetitions per set"},
+          "weight": {"type": "number", "format": "float", "nullable": true, "description": "Weight in kg (optional)"},
+          "created_by": {"type": "string", "description": "Admin who created the workout"},
+          "created_at": {"type": "string", "format": "date-time", "description": "Creation timestamp"}
+        }
+      },
+      "Routine": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "Routine unique identifier"},
+          "member_id": {"type": "string", "description": "Assigned member ID"},
+          "trainer_id": {"type": "string", "description": "Assigning trainer ID"},
+          "workout_ids": {"type": "array", "items": {"type": "string"}, "description": "List of workout IDs"},
+          "status": {"type": "string", "enum": ["assigned", "in_progress", "completed"], "description": "Routine status"},
+          "created_at": {"type": "string", "format": "date-time", "description": "Assignment timestamp"},
+          "completed_at": {"type": "string", "format": "date-time", "nullable": true, "description": "Completion timestamp"}
+        }
+      },
+      "Attendance": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "Attendance record unique identifier"},
+          "member_id": {"type": "string", "description": "Member ID"},
+          "timestamp": {"type": "string", "format": "date-time", "description": "Check-in timestamp"}
+        }
+      },
+      "ProgressLog": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "Progress log unique identifier"},
+          "member_id": {"type": "string", "description": "Member ID"},
+          "routine_id": {"type": "string", "description": "Routine ID"},
+          "workout_id": {"type": "string", "description": "Workout ID"},
+          "status": {"type": "string", "enum": ["completed", "skipped", "in_progress"], "description": "Workout status"},
+          "timestamp": {"type": "string", "format": "date-time", "description": "Log timestamp"}
+        }
+      },
+      "MembershipPricing": {
+        "type": "object",
+        "properties": {
+          "tier": {"type": "string", "enum": ["standard", "premium", "elite"]},
+          "duration": {"type": "string", "enum": ["monthly", "yearly"]},
+          "base_price": {"type": "number", "format": "float"},
+          "discount_percentage": {"type": "number", "format": "float"},
+          "final_amount": {"type": "number", "format": "float"},
+          "savings": {"type": "number", "format": "float"},
+          "features": {"type": "array", "items": {"type": "string"}},
+          "valid_until": {"type": "string", "format": "date-time"}
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "detail": {"type": "string", "description": "Error message"},
+          "status_code": {"type": "integer", "description": "HTTP status code"}
+        }
+      }
+    }
+  },
+  "paths": {
+    "/": {
+      "get": {
+        "summary": "Root endpoint",
+        "description": "Welcome message and API information",
+        "tags": ["System"],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Welcome message",
+            "content": {
+              "application/json": {
+                "example": {
+                  "message": "Welcome to Gym Management System API",
+                  "version": "1.0.0",
+                  "docs": "/docs",
+                  "redoc": "/redoc"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "description": "Check API health status",
+        "tags": ["System"],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "System is healthy",
+            "content": {
+              "application/json": {
+                "example": {"status": "healthy"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/signup": {
+      "post": {
+        "summary": "User Registration",
+        "description": "Register a new user with specified role. **Access:** Public",
+        "tags": ["Authentication"],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["role", "name", "email", "password"],
+                "properties": {
+                  "role": {"type": "string", "enum": ["admin", "trainer", "member"]},
+                  "name": {"type": "string", "minLength": 2, "maxLength": 100},
+                  "email": {"type": "string", "format": "email"},
+                  "password": {"type": "string", "minLength": 6},
+                  "assigned_trainer": {"type": "string", "nullable": true, "description": "Required for member role"}
+                }
+              },
+              "examples": {
+                "admin": {
+                  "summary": "Admin Registration",
+                  "value": {
+                    "role": "admin",
+                    "name": "John Admin",
+                    "email": "admin@gym.com",
+                    "password": "admin123"
+                  }
+                },
+                "trainer": {
+                  "summary": "Trainer Registration",
+                  "value": {
+                    "role": "trainer",
+                    "name": "Jane Trainer",
+                    "email": "trainer@gym.com",
+                    "password": "trainer123"
+                  }
+                },
+                "member": {
+                  "summary": "Member Registration",
+                  "value": {
+                    "role": "member",
+                    "name": "Bob Member",
+                    "email": "member@gym.com",
+                    "password": "member123",
+                    "assigned_trainer": "trainer_id_here"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User registered successfully",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/User"},
+                "example": {
+                  "id": "64a1b2c3d4e5f6789abcdef0",
+                  "role": "member",
+                  "name": "Bob Member",
+                  "email": "member@gym.com",
+                  "membership_plan": null,
+                  "assigned_trainer": "trainer_id_here",
+                  "is_active": true,
+                  "created_at": "2023-07-01T10:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Registration failed",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "email_exists": {
+                    "summary": "Email already registered",
+                    "value": {"detail": "Email already registered"}
+                  },
+                  "invalid_role": {
+                    "summary": "Invalid role",
+                    "value": {"detail": "Invalid role. Must be admin, trainer, or member"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "User Authentication",
+        "description": "Authenticate user and receive JWT token. **Access:** Public",
+        "tags": ["Authentication"],
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": {"type": "string", "format": "email"},
+                  "password": {"type": "string"}
+                }
+              },
+              "examples": {
+                "admin_login": {
+                  "summary": "Admin Login",
+                  "value": {
+                    "email": "admin@gym.com",
+                    "password": "admin123"
+                  }
+                },
+                "trainer_login": {
+                  "summary": "Trainer Login",
+                  "value": {
+                    "email": "trainer@gym.com",
+                    "password": "trainer123"
+                  }
+                },
+                "member_login": {
+                  "summary": "Member Login",
+                  "value": {
+                    "email": "member@gym.com",
+                    "password": "member123"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authentication successful",
+            "content": {
+              "application/json": {
+                "example": {
+                  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                  "token_type": "bearer",
+                  "user": {
+                    "id": "64a1b2c3d4e5f6789abcdef0",
+                    "role": "member",
+                    "name": "Bob Member",
+                    "email": "member@gym.com",
+                    "membership_plan": null,
+                    "assigned_trainer": "trainer_id_here",
+                    "is_active": true,
+                    "created_at": "2023-07-01T10:00:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication failed",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "invalid_credentials": {
+                    "summary": "Wrong email or password",
+                    "value": {"detail": "Incorrect email or password"}
+                  },
+                  "account_disabled": {
+                    "summary": "Account disabled",
+                    "value": {"detail": "User account is disabled"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "summary": "Get Current User Profile",
+        "description": "Get authenticated user's profile information. **Access:** All authenticated users",
+        "tags": ["Authentication"],
+        "responses": {
+          "200": {
+            "description": "User profile retrieved",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/User"},
+                "example": {
+                  "id": "64a1b2c3d4e5f6789abcdef0",
+                  "role": "member",
+                  "name": "Bob Member",
+                  "email": "member@gym.com",
+                  "membership_plan": {
+                    "tier": "premium",
+                    "duration": "yearly",
+                    "amount": 479.90,
+                    "valid_till": "2024-07-01T10:00:00Z",
+                    "is_active": true,
+                    "features": ["All Standard", "Group classes", "2 trainer sessions", "2 guest passes"],
+                    "purchased_at": "2023-07-01T10:00:00Z"
+                  },
+                  "assigned_trainer": "trainer_id_here",
+                  "is_active": true,
+                  "created_at": "2023-07-01T10:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "example": {"detail": "Not authenticated"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workouts": {
+      "post": {
+        "summary": "Create Workout",
+        "description": "Create a new workout exercise. **Access:** Admin only",
+        "tags": ["Workouts"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name", "sets", "reps"],
+                "properties": {
+                  "name": {"type": "string", "description": "Exercise name"},
+                  "sets": {"type": "integer", "minimum": 1, "description": "Number of sets"},
+                  "reps": {"type": "integer", "minimum": 1, "description": "Repetitions per set"},
+                  "weight": {"type": "number", "format": "float", "nullable": true, "description": "Weight in kg"}
+                }
+              },
+              "examples": {
+                "strength_exercise": {
+                  "summary": "Strength Exercise",
+                  "value": {
+                    "name": "Bench Press",
+                    "sets": 3,
+                    "reps": 12,
+                    "weight": 80.5
+                  }
+                },
+                "cardio_exercise": {
+                  "summary": "Cardio Exercise",
+                  "value": {
+                    "name": "Treadmill Run",
+                    "sets": 1,
+                    "reps": 30,
+                    "weight": null
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Workout created successfully",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Workout"},
+                "example": {
+                  "id": "64a1b2c3d4e5f6789abcdef1",
+                  "name": "Bench Press",
+                  "sets": 3,
+                  "reps": 12,
+                  "weight": 80.5,
+                  "created_by": "admin_id_here",
+                  "created_at": "2023-07-01T10:00:00Z"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - Admin access required",
+            "content": {
+              "application/json": {
+                "example": {"detail": "Admin access required"}
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "List All Workouts",
+        "description": "Get list of all available workouts. **Access:** All authenticated users",
+        "tags": ["Workouts"],
+        "responses": {
+          "200": {
+            "description": "Workouts retrieved successfully",
+            "content": {
+              "application/json": {
+                "example": {
+                  "workouts": [
+                    {
+                      "id": "64a1b2c3d4e5f6789abcdef1",
+                      "name": "Bench Press",
+                      "sets": 3,
+                      "reps": 12,
+                      "weight": 80.5,
+                      "created_by": "admin_id_here",
+                      "created_at": "2023-07-01T10:00:00Z"
+                    },
+                    {
+                      "id": "64a1b2c3d4e5f6789abcdef2",
+                      "name": "Treadmill Run",
+                      "sets": 1,
+                      "reps": 30,
+                      "weight": null,
+                      "created_by": "admin_id_here",
+                      "created_at": "2023-07-01T09:00:00Z"
+                    }
+                  ],
+                  "total": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workouts/{workout_id}": {
+      "get": {
+        "summary": "Get Workout Details",
+        "description": "Get specific workout by ID. **Access:** All authenticated users",
+        "tags": ["Workouts"],
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Workout unique identifier",
+            "example": "64a1b2c3d4e5f6789abcdef1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workout details retrieved",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Workout"}
+              }
+            }
+          },
+          "404": {
+            "description": "Workout not found",
+            "content": {
+              "application/json": {
+                "example": {"detail": "Workout not found"}
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Update Workout",
+        "description": "Update existing workout. **Access:** Admin only",
+        "tags": ["Workouts"],
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Workout unique identifier"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {"type": "string"},
+                  "sets": {"type": "integer", "minimum": 1},
+                  "reps": {"type": "integer", "minimum": 1},
+                  "weight": {"type": "number", "format": "float", "nullable": true}
+                }
+              },
+              "example": {
+                "name": "Incline Bench Press",
+                "sets": 4,
+                "reps": 10,
+                "weight": 75.0
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Workout updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Workout"}
+              }
+            }
+          },
+          "403": {"description": "Admin access required"},
+          "404": {"description": "Workout not found"}
+        }
+      },
+      "delete": {
+        "summary": "Delete Workout",
+        "description": "Delete workout from library. **Access:** Admin only",
+        "tags": ["Workouts"],
+        "parameters": [
+          {
+            "name": "workout_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Workout unique identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Workout deleted successfully",
+            "content": {
+              "application/json": {
+                "example": {"message": "Workout deleted successfully"}
+              }
+            }
+          },
+          "403": {"description": "Admin access required"},
+          "404": {"description": "Workout not found"}
+        }
+      }
+    },
+    "/routines/assign": {
+      "post": {
+        "summary": "Assign Routine to Member",
+        "description": "Create and assign a workout routine to a member. **Access:** Trainers only (for their assigned members)",
+        "tags": ["Routines"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["member_id", "workout_ids"],
+                "properties": {
+                  "member_id": {"type": "string", "description": "Member to assign routine to"},
+                  "workout_ids": {"type": "array", "items": {"type": "string"}, "description": "List of workout IDs"}
+                }
+              },
+              "example": {
+                "member_id": "64a1b2c3d4e5f6789abcdef0",
+                "workout_ids": [
+                  "64a1b2c3d4e5f6789abcdef1",
+                  "64a1b2c3d4e5f6789abcdef2",
+                  "64a1b2c3d4e5f6789abcdef3"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Routine assigned successfully",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Routine"},
+                "example": {
+                  "id": "64a1b2c3d4e5f6789abcdef4",
+                  "member_id": "64a1b2c3d4e5f6789abcdef0",
+                  "trainer_id": "trainer_id_here",
+                  "workout_ids": [
+                    "64a1b2c3d4e5f6789abcdef1",
+                    "64a1b2c3d4e5f6789abcdef2"
+                  ],
+                  "status": "assigned",
+                  "created_at": "2023-07-01T10:00:00Z",
+                  "completed_at": null
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Can only assign routines to assigned members",
+            "content": {
+              "application/json": {
+                "example": {"detail": "Can only assign routines to your assigned members"}
+              }
+            }
+          },
+          "404": {"description": "Member not found"},
+          "400": {"description": "Invalid workout IDs"}
+        }
+      }
+    },
+    "/routines/member/{member_id}": {
+      "get": {
+        "summary": "Get Member Routines",
+        "description": "Get all routines for a specific member. **Access:** Admin (all), Trainer (assigned members), Member (own routines)",
+        "tags": ["Routines"],
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Member unique identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member routines retrieved",
+            "content": {
+              "application/json": {
+                "example": {
+                  "routines": [
+                    {
+                      "id": "64a1b2c3d4e5f6789abcdef4",
+                      "member_id": "64a1b2c3d4e5f6789abcdef0",
+                      "trainer_id": "trainer_id_here",
+                      "workout_ids": ["64a1b2c3d4e5f6789abcdef1"],
+                      "status": "completed",
+                      "created_at": "2023-07-01T10:00:00Z",
+                      "completed_at": "2023-07-01T11:30:00Z"
+                    }
+                  ],
+                  "total": 1
+                }
+              }
+            }
+          },
+          "403": {"description": "Access denied - can only view authorized routines"}
+        }
+      }
+    },
+    "/routines/{routine_id}/complete": {
+      "put": {
+        "summary": "Complete Routine",
+        "description": "Mark a routine as completed. **Access:** Members only (own routines)",
+        "tags": ["Routines"],
+        "parameters": [
+          {
+            "name": "routine_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Routine unique identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Routine completed successfully",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Routine"},
+                "example": {
+                  "id": "64a1b2c3d4e5f6789abcdef4",
+                  "member_id": "64a1b2c3d4e5f6789abcdef0",
+                  "trainer_id": "trainer_id_here",
+                  "workout_ids": ["64a1b2c3d4e5f6789abcdef1"],
+                  "status": "completed",
+                  "created_at": "2023-07-01T10:00:00Z",
+                  "completed_at": "2023-07-01T11:30:00Z"
+                }
+              }
+            }
+          },
+          "403": {"description": "Can only complete own routines"},
+          "404": {"description": "Routine not found"},
+          "400": {"description": "Routine already completed"}
+        }
+      }
+    },
+    "/membership/pricing": {
+      "get": {
+        "summary": "Get Membership Pricing",
+        "description": "Get pricing for specific tier and duration with automatic discounts. **Access:** All authenticated users",
+        "tags": ["Membership"],
+        "parameters": [
+          {
+            "name": "tier",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string", "enum": ["standard", "premium", "elite"]},
+            "description": "Membership tier"
+          },
+          {
+            "name": "duration",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string", "enum": ["monthly", "yearly"]},
+            "description": "Subscription duration"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pricing information retrieved",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/MembershipPricing"},
+                "examples": {
+                  "premium_yearly": {
+                    "summary": "Premium Yearly with 20% discount",
+                    "value": {
+                      "tier": "premium",
+                      "duration": "yearly",
+                      "base_price": 599.88,
+                      "discount_percentage": 20,
+                      "final_amount": 479.90,
+                      "savings": 119.98,
+                      "features": [
+                        "All Standard features",
+                        "Group fitness classes",
+                        "2 personal trainer sessions/month",
+                        "2 guest passes/month"
+                      ],
+                      "valid_until": "2024-07-01T10:00:00Z"
+                    }
+                  },
+                  "standard_monthly": {
+                    "summary": "Standard Monthly",
+                    "value": {
+                      "tier": "standard",
+                      "duration": "monthly",
+                      "base_price": 29.99,
+                      "discount_percentage": 0,
+                      "final_amount": 29.99,
+                      "savings": 0,
+                      "features": [
+                        "Basic gym access",
+                        "Equipment usage",
+                        "Locker facilities"
+                      ],
+                      "valid_until": "2023-08-01T10:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Invalid tier or duration"}
+        }
+      }
+    },
+    "/membership/pricing/all": {
+      "get": {
+        "summary": "Get All Pricing Options",
+        "description": "Get complete pricing matrix for all tiers and durations. **Access:** All authenticated users",
+        "tags": ["Membership"],
+        "responses": {
+          "200": {
+            "description": "All pricing options",
+            "content": {
+              "application/json": {
+                "example": {
+                  "standard": {
+                    "monthly": {"base_price": 29.99, "final_amount": 29.99, "savings": 0},
+                    "yearly": {"base_price": 359.88, "final_amount": 287.90, "savings": 71.98}
+                  },
+                  "premium": {
+                    "monthly": {"base_price": 49.99, "final_amount": 49.99, "savings": 0},
+                    "yearly": {"base_price": 599.88, "final_amount": 479.90, "savings": 119.98}
+                  },
+                  "elite": {
+                    "monthly": {"base_price": 99.99, "final_amount": 99.99, "savings": 0},
+                    "yearly": {"base_price": 1199.88, "final_amount": 959.90, "savings": 239.98}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/membership/purchase": {
+      "post": {
+        "summary": "Purchase Membership",
+        "description": "Purchase a membership plan with automatic pricing calculation. **Access:** All authenticated users",
+        "tags": ["Membership"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["tier", "duration"],
+                "properties": {
+                  "tier": {"type": "string", "enum": ["standard", "premium", "elite"]},
+                  "duration": {"type": "string", "enum": ["monthly", "yearly"]}
+                }
+              },
+              "examples": {
+                "premium_yearly": {
+                  "summary": "Premium Yearly (20% discount)",
+                  "value": {
+                    "tier": "premium",
+                    "duration": "yearly"
+                  }
+                },
+                "standard_monthly": {
+                  "summary": "Standard Monthly",
+                  "value": {
+                    "tier": "standard",
+                    "duration": "monthly"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Membership purchased successfully",
+            "content": {
+              "application/json": {
+                "example": {
+                  "message": "Membership purchased successfully",
+                  "membership_plan": {
+                    "tier": "premium",
+                    "duration": "yearly",
+                    "amount": 479.90,
+                    "valid_till": "2024-07-01T10:00:00Z",
+                    "is_active": true,
+                    "features": ["All Standard", "Group classes", "2 trainer sessions", "2 guest passes"],
+                    "purchased_at": "2023-07-01T10:00:00Z"
+                  },
+                  "pricing_breakdown": {
+                    "base_price": 599.88,
+                    "discount": 119.98,
+                    "final_amount": 479.90
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Invalid tier or duration"}
+        }
+      }
+    },
+    "/attendance/log": {
+      "post": {
+        "summary": "Log Attendance",
+        "description": "Log member check-in (once per day). **Access:** Members only (own attendance)",
+        "tags": ["Attendance"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["member_id"],
+                "properties": {
+                  "member_id": {"type": "string", "description": "Member ID (must match authenticated user)"}
+                }
+              },
+              "example": {
+                "member_id": "64a1b2c3d4e5f6789abcdef0"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Attendance logged successfully",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Attendance"},
+                "example": {
+                  "id": "64a1b2c3d4e5f6789abcdef5",
+                  "member_id": "64a1b2c3d4e5f6789abcdef0",
+                  "timestamp": "2023-07-01T10:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {"description": "Attendance already logged for today"},
+          "403": {"description": "Can only log own attendance"}
+        }
+      }
+    },
+    "/attendance/member/{member_id}": {
+      "get": {
+        "summary": "Get Member Attendance History",
+        "description": "Get attendance history for a member. **Access:** Admin (all), Trainer (assigned members), Member (own attendance)",
+        "tags": ["Attendance"],
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Member unique identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attendance history retrieved",
+            "content": {
+              "application/json": {
+                "example": {
+                  "attendances": [
+                    {
+                      "id": "64a1b2c3d4e5f6789abcdef5",
+                      "member_id": "64a1b2c3d4e5f6789abcdef0",
+                      "timestamp": "2023-07-01T10:00:00Z"
+                    },
+                    {
+                      "id": "64a1b2c3d4e5f6789abcdef6",
+                      "member_id": "64a1b2c3d4e5f6789abcdef0",
+                      "timestamp": "2023-06-30T09:30:00Z"
+                    }
+                  ],
+                  "total": 2
+                }
+              }
+            }
+          },
+          "403": {"description": "Access denied - can only view authorized attendance"}
+        }
+      }
+    },
+    "/attendance/today": {
+      "get": {
+        "summary": "Get Today's Attendance",
+        "description": "Get today's check-ins. **Access:** Admin (all members), Trainer (assigned members only)",
+        "tags": ["Attendance"],
+        "responses": {
+          "200": {
+            "description": "Today's attendance retrieved",
+            "content": {
+              "application/json": {
+                "example": {
+                  "attendances": [
+                    {
+                      "id": "64a1b2c3d4e5f6789abcdef5",
+                      "member_id": "64a1b2c3d4e5f6789abcdef0",
+                      "timestamp": "2023-07-01T10:00:00Z"
+                    }
+                  ],
+                  "total": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/progress/log": {
+      "post": {
+        "summary": "Log Workout Progress",
+        "description": "Log progress for a specific workout in a routine. **Access:** Members only (own routines)",
+        "tags": ["Progress"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["routine_id", "workout_id", "status"],
+                "properties": {
+                  "routine_id": {"type": "string", "description": "Routine ID"},
+                  "workout_id": {"type": "string", "description": "Workout ID"},
+                  "status": {"type": "string", "enum": ["completed", "skipped", "in_progress"], "description": "Workout status"}
+                }
+              },
+              "examples": {
+                "completed_workout": {
+                  "summary": "Completed Workout",
+                  "value": {
+                    "routine_id": "64a1b2c3d4e5f6789abcdef4",
+                    "workout_id": "64a1b2c3d4e5f6789abcdef1",
+                    "status": "completed"
+                  }
+                },
+                "skipped_workout": {
+                  "summary": "Skipped Workout",
+                  "value": {
+                    "routine_id": "64a1b2c3d4e5f6789abcdef4",
+                    "workout_id": "64a1b2c3d4e5f6789abcdef2",
+                    "status": "skipped"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Progress logged successfully",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/ProgressLog"},
+                "example": {
+                  "id": "64a1b2c3d4e5f6789abcdef7",
+                  "member_id": "64a1b2c3d4e5f6789abcdef0",
+                  "routine_id": "64a1b2c3d4e5f6789abcdef4",
+                  "workout_id": "64a1b2c3d4e5f6789abcdef1",
+                  "status": "completed",
+                  "timestamp": "2023-07-01T10:30:00Z"
+                }
+              }
+            }
+          },
+          "403": {"description": "Can only log progress for own routines"},
+          "404": {"description": "Routine or workout not found"},
+          "400": {"description": "Invalid status or workout not in routine"}
+        }
+      }
+    },
+    "/progress/member/{member_id}": {
+      "get": {
+        "summary": "Get Member Progress",
+        "description": "Get all progress logs for a member. **Access:** Admin (all), Trainer (assigned members), Member (own progress)",
+        "tags": ["Progress"],
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Member unique identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member progress retrieved",
+            "content": {
+              "application/json": {
+                "example": {
+                  "progress_logs": [
+                    {
+                      "id": "64a1b2c3d4e5f6789abcdef7",
+                      "member_id": "64a1b2c3d4e5f6789abcdef0",
+                      "routine_id": "64a1b2c3d4e5f6789abcdef4",
+                      "workout_id": "64a1b2c3d4e5f6789abcdef1",
+                      "status": "completed",
+                      "timestamp": "2023-07-01T10:30:00Z"
+                    }
+                  ],
+                  "total": 1
+                }
+              }
+            }
+          },
+          "403": {"description": "Access denied - can only view authorized progress"}
+        }
+      }
+    },
+    "/api/reports/progress/export": {
+      "get": {
+        "summary": "Export Progress History",
+        "description": "Download workout history as CSV. **Access:** Member",
+        "tags": ["Section 6 - Reports & Analytics"],
+        "responses": {
+          "200": {
+            "description": "CSV file download",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No history found"
+          }
+        }
+      }
+    },
+    "/api/reports/admin/financials": {
+      "get": {
+        "summary": "Admin Financial Reports",
+        "description": "Get MRR, Churn Rate, and Peak Attendance. **Access:** Admin",
+        "tags": ["Section 6 - Reports & Analytics"],
+        "responses": {
+          "200": {
+            "description": "Financial analytics retrieved",
+            "content": {
+              "application/json": {
+                "example": {
+                  "monthly_recurring_revenue": 4500.50,
+                  "churn_rate": "12.5%",
+                  "peak_attendance": [
+                    {"hour": "17:00", "count": 25},
+                    {"hour": "18:00", "count": 22}
+                  ]
+                }
+              }
+            }
+          },
+          "403": { "description": "Admin access required" }
+        }
+      }
+    },
+    "/api/reports/progress/export": {
+      "get": {
+        "summary": "Export Progress History",
+        "description": "Download workout history as CSV. **Access:** Member",
+        "tags": ["Section 6 - Reports & Analytics"],
+        "responses": {
+          "200": {
+            "description": "CSV file download",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No history found"
+          }
+        }
+      }
+    },
+    "/api/reports/admin/financials": {
+      "get": {
+        "summary": "Admin Financial Reports",
+        "description": "Get MRR, Churn Rate, and Peak Attendance. **Access:** Admin",
+        "tags": ["Section 6 - Reports & Analytics"],
+        "responses": {
+          "200": {
+            "description": "Financial analytics retrieved",
+            "content": {
+              "application/json": {
+                "example": {
+                  "monthly_recurring_revenue": 4500.50,
+                  "churn_rate": "12.5%",
+                  "peak_attendance": [
+                    {"hour": "17:00", "count": 25},
+                    {"hour": "18:00", "count": 22}
+                  ]
+                }
+              }
+            }
+          },
+          "403": { "description": "Admin access required" }
+        }
+      }
+    },
+    "/dashboard/admin": {
+      "get": {
+        "summary": "Admin Dashboard",
+        "description": "Get comprehensive system statistics and analytics. **Access:** Admin only",
+        "tags": ["Dashboard"],
+        "responses": {
+          "200": {
+            "description": "Admin dashboard data",
+            "content": {
+              "application/json": {
+                "example": {
+                  "total_members": 150,
+                  "total_trainers": 8,
+                  "today_attendance": 45,
+                  "active_memberships": 142,
+                  "membership_stats": {
+                    "monthly": 60,
+                    "quarterly": 35,
+                    "half-yearly": 25,
+                    "yearly": 22
+                  },
+                  "recent_activities": [
+                    {
+                      "type": "attendance",
+                      "member_name": "John Doe",
+                      "timestamp": "2023-07-01T10:00:00Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "403": {"description": "Admin access required"}
+        }
+      }
+    },
+    "/dashboard/trainer/{trainer_id}": {
+      "get": {
+        "summary": "Trainer Dashboard",
+        "description": "Get trainer-specific analytics and assigned member information. **Access:** Admin (all trainers), Trainer (own dashboard)",
+        "tags": ["Dashboard"],
+        "parameters": [
+          {
+            "name": "trainer_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Trainer unique identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Trainer dashboard data",
+            "content": {
+              "application/json": {
+                "example": {
+                  "assigned_members": [
+                    {
+                      "id": "64a1b2c3d4e5f6789abcdef0",
+                      "name": "John Member",
+                      "email": "member@gym.com",
+                      "membership_plan": {"tier": "premium", "is_active": true},
+                      "last_attendance": "2023-07-01T10:00:00Z"
+                    }
+                  ],
+                  "member_progress": [
+                    {
+                      "member_id": "64a1b2c3d4e5f6789abcdef0",
+                      "member_name": "John Member",
+                      "completed_workouts": 25,
+                      "recent_progress": [
+                        {
+                          "workout_id": "64a1b2c3d4e5f6789abcdef1",
+                          "status": "completed",
+                          "timestamp": "2023-07-01T10:30:00Z"
+                        }
+                      ]
+                    }
+                  ],
+                  "pending_routines": 3
+                }
+              }
+            }
+          },
+          "403": {"description": "Access denied - trainers can only view own dashboard"}
+        }
+      }
+    },
+    "/dashboard/member/{member_id}": {
+      "get": {
+        "summary": "Member Dashboard",
+        "description": "Get member-specific fitness analytics and current routine. **Access:** Admin (all), Trainer (assigned members), Member (own dashboard)",
+        "tags": ["Dashboard"],
+        "parameters": [
+          {
+            "name": "member_id",
+            "in": "path",
+            "required": true,
+            "schema": {"type": "string"},
+            "description": "Member unique identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member dashboard data",
+            "content": {
+              "application/json": {
+                "example": {
+                  "current_routine": {
+                    "id": "64a1b2c3d4e5f6789abcdef4",
+                    "status": "in_progress",
+                    "created_at": "2023-07-01T09:00:00Z",
+                    "workouts": [
+                      {
+                        "id": "64a1b2c3d4e5f6789abcdef1",
+                        "name": "Bench Press",
+                        "sets": 3,
+                        "reps": 12,
+                        "weight": 80.5
+                      }
+                    ]
+                  },
+                  "progress_summary": {
+                    "total_completed_workouts": 25,
+                    "total_routines": 8,
+                    "completed_routines": 6,
+                    "completion_rate": 75.0
+                  },
+                  "attendance_count": 45,
+                  "membership_status": {
+                    "plan": {
+                      "tier": "premium",
+                      "duration": "yearly",
+                      "valid_till": "2024-07-01T10:00:00Z"
+                    },
+                    "is_active": true,
+                    "days_remaining": 180
+                  }
+                }
+              }
+            }
+          },
+          "403": {"description": "Access denied - members can only view own dashboard"}
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "🌟 Public APIs",
+      "description": "Publicly accessible endpoints (no authentication required)"
+    },
+    {
+      "name": "🔐 Authentication",
+      "description": "User authentication and profile management (All Users)"
+    },
+    {
+      "name": "👑 ADMIN - User Management",
+      "description": "Admin-only: Manage trainers and members"
+    },
+    {
+      "name": "👑 ADMIN - Workout Library",
+      "description": "Admin-only: Create, update, delete workout exercises"
+    },
+    {
+      "name": "👑 ADMIN - Membership Management",
+      "description": "Admin-only: Manage member subscriptions and plans"
+    },
+    {
+      "name": "👑 ADMIN - System Analytics",
+      "description": "Admin-only: System-wide dashboard and reports"
+    },
+    {
+      "name": "🏋️ TRAINER - Routine Management",
+      "description": "Trainer-only: Assign and manage workout routines"
+    },
+    {
+      "name": "🏋️ TRAINER - Member Monitoring",
+      "description": "Trainer-only: Monitor assigned members' progress"
+    },
+    {
+      "name": "🏋️ TRAINER - Analytics",
+      "description": "Trainer-only: View trainer-specific dashboard"
+    },
+    {
+      "name": "👤 MEMBER - Attendance",
+      "description": "Member-only: Log gym check-ins and view history"
+    },
+    {
+      "name": "👤 MEMBER - Progress Tracking",
+      "description": "Member-only: Log workout progress and view analytics"
+    },
+    {
+      "name": "👤 MEMBER - Routine Management",
+      "description": "Member-only: View and complete assigned routines"
+    },
+    {
+      "name": "👤 MEMBER - Dashboard",
+      "description": "Member-only: Personal fitness dashboard"
+    },
+    {
+      "name": "🤝 SHARED - Membership Pricing",
+      "description": "All authenticated users: View and purchase memberships"
+    },
+    {
+      "name": "🤝 SHARED - Workout Library",
+      "description": "All authenticated users: View workout exercises"
+    }
+  ]
+}
